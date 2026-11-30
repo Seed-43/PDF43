@@ -1,5 +1,17 @@
 [
   {
+    "version": "26.11.29",
+    "date": "2026-11-29",
+    "notes": {
+      "New": [
+        "Seed43 Properties placement (gear in the drawer): right or left edge, floating in a window of its own that can be dragged to another screen, docked beside the page without covering it, or as a section in the app's Properties panel. Auto-hide works on the edges and the docks: click the tab to open it, it folds away when you move off, opens when you select a Seed43 element and closes when nothing is selected. Floating needs the updated Open PDF Studio (a build that lets extensions open a window)"
+      ],
+      "Fixed": [
+        "The tip cards beside the drawer close with the selection, including when it is cleared by clicking empty page or pressing Esc"
+      ]
+    }
+  },
+  {
     "version": "26.11.24",
     "date": "2026-11-24",
     "notes": {
@@ -14,13 +26,11 @@
         "Sheets are fixed in place: they cannot be moved, resized or deleted by accident and clicks go through them, while their boxes still fill in. Alt + click selects one; untick Fixed in place to move it",
         "Elements: MiTek drawings redrawn from a cleaned CAD set, with Bowmac straps, more angle brackets, B128, B155 and MB10/15/30 punched coil added",
         "Elements: the strap of a pole and brace bracket (B145, B155) turns around its pivot bolt, -90 to 90 degrees (Strap angle in Properties)",
-        "Elements: F flips a fixing (left for right), while placing or when selected",
-        "Seed43 Properties placement (gear in the drawer): right or left edge, floating in a window of its own that can be dragged to another screen, docked beside the page without covering it, or as a section in the app's Properties panel. Auto-hide works on the edges and the docks: click the tab to open it, it folds away when you move off, opens when you select a Seed43 element and closes when nothing is selected. Floating needs the updated Open PDF Studio (a build that lets extensions open a window)"
+        "Elements: F flips a fixing (left for right), while placing or when selected"
       ],
       "Fixed": [
         "A sheet no longer disappears when zoomed in away from the top-left corner of the page",
-        "Auto Link: view titles are found when their number is larger than the sheet number under it, and section letters (A, B) count as bubble labels, so each title gets a link back to its section or detail bubble; a section cut and drawn on the same sheet links its bubble and title to each other",
-        "The tip cards beside the drawer close with the selection, including when it is cleared by clicking empty page or pressing Esc"
+        "Auto Link: view titles are found when their number is larger than the sheet number under it, and section letters (A, B) count as bubble labels, so each title gets a link back to its section or detail bubble; a section cut and drawn on the same sheet links its bubble and title to each other"
       ]
     }
   },
