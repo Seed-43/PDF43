@@ -7,6 +7,16 @@
 //
 // The ribbon button switches the drawer off again: the forms then show in the
 // app's Properties panel as before.
+//
+// Placement (the ⋮ menu in the drawer's bar, remembered on this PC):
+//   right / left   a drawer that slides out from that edge, opened with its tab;
+//                  with Auto-hide it folds away when the pointer leaves it and
+//                  opens on hovering the tab or selecting a Seed43 item
+//   float          a window to drag anywhere by its bar and resize at a corner
+//   dock-right / dock-left   beside the page like the app's own panels: the
+//                  page view makes room for it
+//   panel          Seed43 properties in the app's Properties panel; the drawer
+//                  keeps Elements, Stamps and Collab
 
 import { stijl as formStijl } from './formulier.js';
 
@@ -14,6 +24,21 @@ const AAN = 'seed43.eigenschappenVenster';
 const OPEN = 'seed43.eigenschappenOpen';
 const STIJL_ID = 'seed43-lade-stijl';
 const BREEDTE = 380;
+const PLAATS = 'seed43.drawerPlace';
+const AUTO = 'seed43.drawerAutoHide';
+const ZWEEF = 'seed43.drawerFloat';
+const PLAATSEN = {
+  right: 'Right edge (slides out)', left: 'Left edge (slides out)', float: 'Floating window',
+  'dock-right': 'Docked right', 'dock-left': 'Docked left', panel: "In the app's Properties panel",
+};
+const TANDWIEL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+const lees = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const schrijf = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const plek = () => (PLAATSEN[lees(PLAATS, 'right')] ? lees(PLAATS, 'right') : 'right');
+const autoVerberg = () => lees(AUTO, '0') === '1' && ['right', 'left', 'dock-right', 'dock-left'].includes(plek());
+const gedockt = () => plek().startsWith('dock');
+/** Seed43 properties go to the app's own panel (drawer off, or placed there). */
+const inAppPaneel = () => !vensterAan();
 
 const CSS = `
 .s43d-lade{--bg:var(--theme-surface,#fff);--rand:var(--theme-border,#c8ccd1);--tx:var(--theme-text,#1f2328);--acc:var(--theme-accent,#0078d7);
@@ -38,9 +63,38 @@ const CSS = `
   cursor:pointer;box-shadow:-3px 0 10px rgba(0,0,0,.18);transition:left .2s ease;}
 /* The text turns, not the button: WebKitGTK (the Linux app) ignores writing-mode on buttons. */
 .s43d-tab>span{display:block;-webkit-writing-mode:vertical-rl;writing-mode:vertical-rl;}
+.s43d-tab[hidden]{display:none !important;}
 .s43d-tab[data-wijs]{animation:s43d-wijs 1s ease-in-out 3;}
 @keyframes s43d-wijs{0%,100%{box-shadow:-3px 0 10px rgba(0,0,0,.18);}50%{box-shadow:-3px 0 0 4px var(--theme-accent,#0078d7);}}
 .s43d-tab:hover,.s43d-tab[data-open]{border-color:var(--theme-accent,#0078d7);color:var(--theme-accent,#0078d7);}
+.s43d-lade[data-plek="left"]{border-radius:0 8px 8px 0;box-shadow:6px 0 20px rgba(0,0,0,.25);}
+.s43d-lade[data-plek="left"][data-dicht]{transform:translateX(-40px);}
+.s43d-tab[data-plek="left"]{border-right:1px solid var(--theme-border,#c8ccd1);border-left:0;border-radius:0 8px 8px 0;box-shadow:3px 0 10px rgba(0,0,0,.18);}
+.s43d-lade[data-plek="float"]{border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.35);resize:both;min-width:260px;min-height:180px;}
+.s43d-lade[data-plek="float"] .s43d-balk{cursor:move;}
+.s43d-lade[data-plek="float"][data-dicht]{transform:scale(.97);}
+.s43d-lade[data-plek^="dock"]{border-radius:0;box-shadow:none;transition:none;}
+.s43d-lade[data-plek="window"]{position:static;border:1px solid var(--rand);border-radius:0;box-shadow:none;transition:none;resize:none;box-sizing:border-box;}
+.s43d-lade[data-plek="window"] .s43d-balk{cursor:move;}
+.s43d-lade[data-plek="panel"]{position:relative;width:auto;border:0;border-radius:0;box-shadow:none;transition:none;z-index:auto;}
+.s43d-lade[data-plek="panel"] .s43d-sluit{display:none;}
+.s43d-sectie>.property-section-content{padding:0;}
+/* Narrow (in the app's panel, a small window): the tabs wrap instead of running off the edge. */
+.s43d-balk{flex-wrap:wrap;row-gap:4px;}
+.s43d-lade[data-plek="panel"] .s43d-balk{gap:4px;padding:6px 8px;}
+.s43d-lade[data-plek="panel"] .s43d-tabje{padding:3px 7px;}
+.s43d-balk .s43d-knoppen{display:flex;align-items:center;gap:2px;margin-left:auto;flex:none;}
+.s43d-tabje{padding:4px 8px;}
+.s43d-balk{gap:4px;padding:10px 8px;}
+.s43d-balk .s43d-x{padding:2px 5px;}
+.s43d-menu{position:fixed;z-index:940;min-width:230px;padding:4px;border:1px solid var(--theme-border,#c8ccd1);border-radius:6px;
+  background:var(--theme-surface,#fff);color:var(--theme-text,#1f2328);box-shadow:0 6px 20px rgba(0,0,0,.3);font:13px system-ui,Segoe UI,sans-serif;}
+.s43d-menu button,.s43d-menu label{display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px;border:0;border-radius:4px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;}
+.s43d-menu button:hover,.s43d-menu label:hover{background:color-mix(in srgb,var(--theme-text,#1f2328) 8%,transparent);}
+.s43d-menu button::before{content:'';width:12px;}
+.s43d-menu button[data-aan]::before{content:'✓';}
+.s43d-menu hr{border:0;border-top:1px solid var(--theme-border,#c8ccd1);margin:4px 2px;}
+.s43d-menu label[data-uit]{opacity:.45;pointer-events:none;}
 `;
 
 export function vensterAan() {
@@ -74,26 +128,360 @@ function houder() {
 function paginaVak() {
   const r = document.querySelector('.main-view')?.getBoundingClientRect();
   if (r && r.width > 0 && r.height > 0) return r;
-  return { top: 120, height: window.innerHeight - 120, right: window.innerWidth, width: window.innerWidth };
+  return { top: 120, height: window.innerHeight - 120, left: 0, right: window.innerWidth, width: window.innerWidth };
+}
+
+// Docked: the page view gives up room on that side (a margin it keeps until
+// the placement changes or the drawer goes).
+function zetDockRuimte() {
+  const mv = document.querySelector('.main-view');
+  if (!mv) return;
+  const p = lade ? plek() : null;
+  // With Auto-hide the dock folds away: the page gets its width back.
+  const weg = !!lade && autoVerberg() && lade.el.hasAttribute('data-dicht');
+  mv.style.marginRight = p === 'dock-right' && !weg ? `${BREEDTE}px` : '';
+  mv.style.marginLeft = p === 'dock-left' && !weg ? `${BREEDTE}px` : '';
+}
+
+// In the app's Properties panel: the whole drawer as the panel's last section
+// ("Seed43 Properties", folding like Document and Metadata). The app redraws
+// its panel (opened, folded, another document), so the section is put back
+// whenever it goes missing; with the panel closed the drawer waits outside.
+const SECTIE_DICHT = 'seed43.panelSectionCollapsed';
+let sectie = null;
+let sectieWaker = null;
+function maakSectie() {
+  if (sectie) return sectie;
+  const s = document.createElement('div');
+  s.className = 'property-section s43d-sectie';
+  s.innerHTML = '<div class="property-section-header" tabindex="0" title="Seed43 Properties: the selected Seed43 item, Elements, Stamps and Collab">Seed43 Properties <span class="collapse-arrow">&#9660;</span></div><div class="property-section-content"></div>';
+  const kop = s.firstChild;
+  const zet = (dicht) => { s.classList.toggle('collapsed', dicht); schrijf(SECTIE_DICHT, dicht ? '1' : '0'); };
+  zet(lees(SECTIE_DICHT, '0') === '1');
+  kop.addEventListener('click', () => zet(!s.classList.contains('collapsed')));
+  kop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zet(!s.classList.contains('collapsed')); } });
+  sectie = s;
+  return s;
+}
+function hangInPaneel() {
+  if (!lade || buiten) return;
+  if (plek() !== 'panel') {
+    if (lade.el.parentElement !== houder()) houder().appendChild(lade.el);
+    sectie?.remove();
+    return;
+  }
+  const paneel = document.getElementById('properties-panel');
+  if (!paneel) {
+    // The app's panel is closed: the Seed43 section goes with it (nothing at
+    // the edge) and comes back when the panel opens.
+    if (lade.el.parentElement !== houder()) houder().appendChild(lade.el);
+    sectie?.remove();
+    lade.el.setAttribute('data-dicht', '');
+    lade.tab.hidden = true;
+    return;
+  }
+  const s = maakSectie();
+  if (s.parentElement !== paneel || paneel.lastElementChild !== s) paneel.appendChild(s);
+  const inhoud = s.querySelector('.property-section-content');
+  if (lade.el.parentElement !== inhoud) inhoud.appendChild(lade.el);
+}
+function volgPaneel(aan) {
+  sectieWaker?.disconnect();
+  sectieWaker = null;
+  if (!aan || typeof MutationObserver === 'undefined') return;
+  let klok = null;
+  sectieWaker = new MutationObserver(() => {
+    if (klok) return;
+    klok = requestAnimationFrame(() => { klok = null; hangInPaneel(); plaats(); });
+  });
+  sectieWaker.observe(document.body, { childList: true, subtree: true });
 }
 
 function plaats() {
   if (!lade) return;
+  const p = plek();
+  if (buiten) {
+    // In its own window: fills it; no tab. (Inline sizes from the other
+    // layouts would beat the stylesheet, so they are set here.)
+    lade.el.dataset.plek = 'window';
+    Object.assign(lade.el.style, { left: '0', top: '0', width: '100%', height: '100vh' });
+    lade.tab.hidden = true;
+    return;
+  }
+  const ingebed = p === 'panel' && lade.el.parentElement?.classList.contains('property-section-content');
+  if (p === 'panel' && !ingebed) {
+    // Placed in the app's panel, which is closed: nothing shows.
+    lade.el.dataset.plek = 'right';
+    lade.el.setAttribute('data-dicht', '');
+    lade.tab.hidden = true;
+    return;
+  }
+  lade.el.dataset.plek = ingebed ? 'panel' : p === 'panel' ? 'right' : p;
+  lade.tab.dataset.plek = p === 'left' ? 'left' : 'right';
+  if (ingebed) {
+    // A block in the panel: its own width, a fixed height, no tab.
+    for (const k of ['left', 'top', 'width']) lade.el.style[k] = '';
+    lade.el.style.height = 'min(560px, 70vh)';
+    lade.tab.hidden = true;
+    lade.el.removeAttribute('data-dicht');
+    return;
+  }
   const v = paginaVak();
   const open = !lade.el.hasAttribute('data-dicht');
-  const b = Math.max(240, Math.min(BREEDTE, v.width - 60));
-  Object.assign(lade.el.style, { top: `${v.top + 8}px`, height: `${Math.max(160, v.height - 16)}px`, left: `${v.right - b}px`, width: `${b}px` });
   const tw = lade.tab.offsetWidth || 32;
   const th = lade.tab.offsetHeight || 140;
   lade.tab.style.top = `${v.top + Math.max(20, v.height / 2 - th / 2)}px`;
-  lade.tab.style.left = `${v.right - tw - (open ? b : 0)}px`;
+  if (p === 'float' && !binnenZweef) {
+    // Floating, window closed: folded away; its tab on the right edge brings it back.
+    lade.el.setAttribute('data-dicht', '');
+    lade.tab.hidden = false;
+    lade.tab.style.left = `${v.right - tw}px`;
+    return;
+  }
+  if (p === 'float') {
+    // Inside the app (no separate window here): where it was left, kept on screen.
+    let z = {};
+    try { z = JSON.parse(lees(ZWEEF, '{}')) || {}; } catch {}
+    const w = Math.max(260, Math.min(z.w || BREEDTE, innerWidth - 20)), h = Math.max(180, Math.min(z.h || v.height - 16, innerHeight - 20));
+    const x = Math.max(0, Math.min(z.x ?? v.right - w - 20, innerWidth - w)), y = Math.max(0, Math.min(z.y ?? v.top + 8, innerHeight - 60));
+    Object.assign(lade.el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+    lade.tab.hidden = open;
+    lade.tab.style.left = `${v.right - tw}px`;
+    return;
+  }
+  if (p.startsWith('dock')) {
+    // Beside the page view, full height. Always open, unless Auto-hide folds it
+    // away: then its tab on that edge opens it.
+    const links = p === 'dock-left';
+    const weg = autoVerberg() && lade.el.hasAttribute('data-dicht');
+    Object.assign(lade.el.style, { top: `${v.top}px`, height: `${v.height}px`, width: `${BREEDTE}px`, left: `${links ? v.left - (weg ? 0 : BREEDTE) : v.right}px` });
+    lade.tab.dataset.plek = links ? 'left' : 'right';
+    lade.tab.hidden = !weg;
+    lade.tab.style.left = links ? `${v.left}px` : `${v.right - tw}px`;
+    return;
+  }
+  lade.tab.hidden = false;
+  const b = Math.max(240, Math.min(BREEDTE, v.width - 60));
+  const links = p === 'left';
+  Object.assign(lade.el.style, { top: `${v.top + 8}px`, height: `${Math.max(160, v.height - 16)}px`, left: `${links ? v.left : v.right - b}px`, width: `${b}px` });
+  lade.tab.style.left = links ? `${v.left + (open ? b : 0)}px` : `${v.right - tw - (open ? b : 0)}px`;
+}
+
+/** The placement menu (⋮ in the drawer's bar). */
+function plaatsMenu(knop) {
+  const doc = knop.ownerDocument, vw = doc.defaultView;
+  doc.querySelector('.s43d-menu')?.remove();
+  const m = doc.createElement('div');
+  m.className = 's43d-menu';
+  for (const [k, t] of Object.entries(PLAATSEN)) {
+    const b = document.createElement('button');
+    b.textContent = t;
+    b.toggleAttribute('data-aan', plek() === k);
+    b.addEventListener('click', () => { m.remove(); zetPlek(k); });
+    m.appendChild(b);
+  }
+  m.appendChild(document.createElement('hr'));
+  const l = document.createElement('label');
+  const c = document.createElement('input');
+  c.type = 'checkbox';
+  c.checked = lees(AUTO, '0') === '1';
+  c.addEventListener('change', () => {
+    schrijf(AUTO, c.checked ? '1' : '0');
+    m.remove();
+    if (!lade) return;
+    // Off while docked: it stays open; on: it folds when you move away.
+    if (!c.checked && gedockt()) zetOpen(true);
+    zetDockRuimte();
+    plaats();
+  });
+  l.append(c, 'Auto-hide (edges and docked)');
+  l.title = 'Folds away when the pointer leaves it. Click its tab to open it; selecting a Seed43 item opens it too';
+  if (!['right', 'left', 'dock-right', 'dock-left'].includes(plek())) l.dataset.uit = '1';
+  m.appendChild(l);
+  if (lees(FOUT, '')) {
+    const n = doc.createElement('div');
+    n.style.cssText = 'padding:4px 10px;font-size:11px;opacity:.65;max-width:240px;';
+    n.textContent = `A separate window could not be opened (${lees(FOUT, '')}), so Floating stays inside the app.`;
+    m.appendChild(n);
+  }
+  for (const soort of ['mousedown', 'pointerdown', 'click', 'keydown', 'wheel']) m.addEventListener(soort, (e) => e.stopPropagation());
+  doc.body.appendChild(m);
+  const r = knop.getBoundingClientRect();
+  m.style.top = `${r.bottom + 4}px`;
+  m.style.left = `${Math.max(4, Math.min(r.right - m.offsetWidth, vw.innerWidth - m.offsetWidth - 4))}px`;
+  const weg = (e) => {
+    if (m.contains(e.target) || e.target === knop) return;
+    m.remove();
+    doc.removeEventListener('pointerdown', weg, true);
+  };
+  setTimeout(() => doc.addEventListener('pointerdown', weg, true), 0);
+}
+
+let wisselHook = null;
+/** `fn()` runs when the placement moves the properties into or out of the app's panel. */
+export function bijPlaatsWissel(fn) { wisselHook = fn; }
+
+function zetPlek(k) {
+  const was = plek();
+  schrijf(PLAATS, k);
+  if (buiten) sluitBuiten();
+  binnenZweef = false;
+  if (k === 'float') schrijf(FOUT, '');   // try again
+  zetDockRuimte();
+  hangInPaneel();
+  volgPaneel(k === 'panel');
+  if (k.startsWith('dock') || k === 'float') zetOpen(true);
+  plaats();
+  if ((was === 'panel') !== (k === 'panel')) { try { wisselHook?.(); } catch {} }
+}
+
+// Auto-hide: is the pointer over the drawer or its tab?
+let doorSelectie = false;   // opened by selecting an item (not by its tab)
+let overLade = false;
+let dichtKlok = null;
+function bijPointer(over) {
+  overLade = over;
+  clearTimeout(dichtKlok);
+  if (!autoVerberg() || !lade || over) return;
+  dichtKlok = setTimeout(() => {
+    // Not while typing in it or with one of its menus open.
+    if (overLade || lade?.el.contains(lade.el.ownerDocument.activeElement) || document.querySelector('.s43d-menu, .link-doel-keuze')) return;
+    zetOpen(false);
+  }, 700);
+}
+
+// ── Floating: a window of its own ──────────────────────────────────────
+//
+// The live drawer moves into a separate OS window (Chromium's Document
+// Picture-in-Picture window, else a popup), so it can be dragged out of the
+// app, onto another screen. It is the same JS and the same elements, so every
+// form keeps working; the styles are copied across. Opening one needs a click
+// (browser rule); where neither kind of window can be made, the floating
+// layout stays inside the app as before.
+const FOUT = 'seed43.drawerWindowFailed';
+let buiten = null;            // { win, waker }
+let binnenZweef = false;      // no separate window here: float inside the app
+
+function kopieerStijl(win) {
+  const d = win.document;
+  if (!d.head) d.documentElement.appendChild(d.createElement('head'));
+  if (!d.body) d.documentElement.appendChild(d.createElement('body'));
+  // Relative stylesheet links must resolve as they do in the app.
+  const basis = d.createElement('base');
+  basis.href = document.baseURI;
+  d.head.prepend(basis);
+  for (const a of document.documentElement.attributes) d.documentElement.setAttribute(a.name, a.value);
+  for (const a of document.body.attributes) d.body.setAttribute(a.name, a.value);
+  d.body.style.cssText += ';margin:0;overflow:hidden;';
+  const kopie = (n) => {
+    if (n.nodeType !== 1) return;
+    if (n.tagName === 'STYLE' || (n.tagName === 'LINK' && /stylesheet/i.test(n.rel))) d.head.appendChild(n.cloneNode(true));
+  };
+  for (const n of document.head.querySelectorAll('style, link[rel~="stylesheet"]')) kopie(n);
+  // Styles the app or Seed43 add later (a tab built for the first time).
+  const waker = new MutationObserver((lijst) => { for (const m of lijst) m.addedNodes.forEach(kopie); });
+  waker.observe(document.head, { childList: true });
+  return waker;
+}
+
+/** Open the separate window; resolves whether it worked. Call from a click. */
+async function openBuiten() {
+  if (buiten && !buiten.win.closed) return true;
+  const actief = navigator.userActivation ? navigator.userActivation.isActive : true;
+  let z = {};
+  try { z = JSON.parse(lees(ZWEEF, '{}')) || {}; } catch {}
+  const w = Math.max(300, Math.min(z.w || BREEDTE, 1400)), h = Math.max(320, Math.min(z.h || 640, 1400));
+  let win = null;
+  const redenen = [];
+  try {
+    if (window.documentPictureInPicture?.requestWindow) win = await window.documentPictureInPicture.requestWindow({ width: w, height: h });
+    else redenen.push('picture-in-picture windows are not available');
+  } catch (e) { redenen.push(`picture-in-picture: ${e?.name || ''} ${e?.message || e}`.trim()); console.warn('[seed43] separate window (picture-in-picture):', e?.message || e); }
+  if (!win && actief) {
+    try {
+      const pop = window.open('', 'seed43-properties', `popup=yes,width=${w},height=${h}`);
+      if (!pop) redenen.push('the pop-up window was blocked');
+      if (pop && pop.document) {
+        pop.document.open();
+        pop.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Seed43 Properties</title></head><body></body></html>');
+        pop.document.close();
+        win = pop;
+      }
+    } catch (e) { redenen.push(`pop-up: ${e?.message || e}`); console.warn('[seed43] separate window (popup):', e?.message || e); }
+  } else if (!win) redenen.push('no click to open it from');
+  if (!win || !lade) {
+    // Not from a click: stay closed. From a click: float inside the app instead.
+    if (actief) { binnenZweef = true; schrijf(FOUT, redenen.join('; ') || 'unknown'); zetOpen(true); }
+    return false;
+  }
+  const waker = kopieerStijl(win);
+  buiten = { win, waker, tw: null };
+  try { win.document.title = 'Seed43 Properties'; } catch {}
+  // The app's own handle on the window: to drag it by the drawer's bar and to
+  // close it for real (a script's window.close() leaves the empty window).
+  try {
+    const W = window.__TAURI__?.webviewWindow?.WebviewWindow;
+    W?.getByLabel('extensie-venster').then((t) => { if (buiten && buiten.win === win) buiten.tw = t; }).catch(() => {});
+  } catch {}
+  win.document.body.appendChild(lade.el);
+  lade.el.removeAttribute('data-dicht');
+  lade.tab.toggleAttribute('data-open', true);
+  win.addEventListener('pagehide', () => sluitBuiten(false), { once: true });
+  let klok = null;
+  win.addEventListener('resize', () => {
+    clearTimeout(klok);
+    klok = setTimeout(() => {
+      if (!buiten) return;
+      let q = {};
+      try { q = JSON.parse(lees(ZWEEF, '{}')) || {}; } catch {}
+      schrijf(ZWEEF, JSON.stringify({ ...q, w: Math.round(win.innerWidth), h: Math.round(win.innerHeight) }));
+    }, 300);
+  });
+  plaats();
+  setTimeout(meldGids, 0);
+  return true;
+}
+
+/** The separate window closed (or is being closed): the drawer comes home, folded away. */
+function sluitBuiten(sluit = true) {
+  const b = buiten;
+  if (!b) return;
+  buiten = null;
+  b.waker.disconnect();
+  if (lade) {
+    houder().appendChild(lade.el);
+    lade.el.setAttribute('data-dicht', '');
+    lade.tab.toggleAttribute('data-open', false);
+  }
+  schrijf(OPEN, '0');
+  if (sluit) {
+    try { b.win.close(); } catch {}
+    // The window itself: closed through the app (it also goes if the page was).
+    try { b.tw?.close(); } catch {}
+    try {
+      window.__TAURI__?.webviewWindow?.WebviewWindow?.getByLabel('extensie-venster')
+        .then((t) => t?.close()).catch(() => {});
+    } catch {}
+  }
+  plaats();
 }
 
 function zetOpen(open) {
+  // Docked: always open (unless Auto-hide).
+  if (!open && gedockt() && !autoVerberg()) return;
+  if (!open) doorSelectie = false;
+  // Floating in a window of its own: opening needs a click, closing closes it.
+  if (lade && plek() === 'float' && !binnenZweef) {
+    schrijf(OPEN, open ? '1' : '0');
+    if (open) { if (!buiten) openBuiten(); } else if (buiten) sluitBuiten();
+    else { lade.el.setAttribute('data-dicht', ''); plaats(); }
+    return;
+  }
   try { localStorage.setItem(OPEN, open ? '1' : '0'); } catch {}
   if (!lade) return;
   lade.el.toggleAttribute('data-dicht', !open);
   lade.tab.toggleAttribute('data-open', open);
+  zetDockRuimte();
   plaats();
   if (open) setTimeout(meldGids, 0);
 }
@@ -116,7 +504,9 @@ function maakLade() {
   el.innerHTML = '<div class="s43d-balk"><button class="s43d-tabje" data-tab="eigenschappen" title="Seed43 Properties">Properties</button>'
     + '<button class="s43d-tabje" data-tab="elementen">Elements</button>'
     + '<button class="s43d-tabje" data-tab="stempels" title="Smart Stamps">Stamps</button>'
-    + '<button class="s43d-tabje" data-tab="collab" title="Seed43 Collab: share a PDF and mark it up together">Collab</button><span></span><button class="s43d-x" title="Close">×</button></div>'
+    + '<button class="s43d-tabje" data-tab="collab" title="Seed43 Collab: share a PDF and mark it up together">Collab</button>'
+    + `<span class="s43d-knoppen"><button class="s43d-x s43d-menuknop" title="Placement: edge, floating, docked or in the app's Properties panel; auto-hide">${TANDWIEL}</button>`
+    + '<button class="s43d-x s43d-sluit" title="Close">×</button></span></div>'
     + '<div class="s43d-lijf"></div><div class="s43d-kies" hidden></div><div class="s43d-extra" data-voor="stempels" hidden></div><div class="s43d-extra" data-voor="collab" hidden></div>';
   const lijf = el.querySelector('.s43d-lijf');
   const kies = el.querySelector('.s43d-kies');
@@ -127,8 +517,46 @@ function maakLade() {
   tab.className = 's43d-tab';
   tab.innerHTML = '<span>Seed43 Properties</span>';
   tab.title = 'Seed43 Properties and Elements: the options of the selected Seed43 item, or find and place an element';
-  tab.addEventListener('click', () => zetOpen(el.hasAttribute('data-dicht')));
-  el.querySelector('.s43d-x').addEventListener('click', () => zetOpen(false));
+  tab.addEventListener('click', () => { zetOpen(el.hasAttribute('data-dicht')); doorSelectie = false; });
+  el.querySelector('.s43d-sluit').addEventListener('click', () => zetOpen(false));
+  const menuKnop = el.querySelector('.s43d-menuknop');
+  menuKnop.addEventListener('click', () => plaatsMenu(menuKnop));
+  // Auto-hide: the tab is clicked to open it; leaving the drawer folds it away.
+  tab.addEventListener('mouseenter', () => bijPointer(true));
+  tab.addEventListener('mouseleave', () => bijPointer(false));
+  el.addEventListener('mouseenter', () => bijPointer(true));
+  el.addEventListener('mouseleave', () => bijPointer(false));
+  // Floating: drag by the bar (not its buttons); a corner drag sets the size.
+  const balk = el.querySelector('.s43d-balk');
+  const bewaarZweef = () => {
+    const q = el.getBoundingClientRect();
+    if (q.width > 0) schrijf(ZWEEF, JSON.stringify({ x: Math.round(q.left), y: Math.round(q.top), w: Math.round(q.width), h: Math.round(q.height) }));
+  };
+  balk.addEventListener('pointerdown', (e) => {
+    if (buiten) {
+      // In its own window: the app moves the window itself.
+      if (e.button === 0 && !e.target.closest('button')) { try { buiten.tw?.startDragging(); } catch {} }
+      return;
+    }
+    if (plek() !== 'float' || e.button !== 0 || e.target.closest('button')) return;
+    const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    balk.setPointerCapture(e.pointerId);
+    const beweeg = (ev) => {
+      // Inside the app window: never dragged past its edge.
+      el.style.left = `${Math.max(0, Math.min(ev.clientX - dx, innerWidth - el.offsetWidth))}px`;
+      el.style.top = `${Math.max(0, Math.min(ev.clientY - dy, innerHeight - 60))}px`;
+    };
+    balk.addEventListener('pointermove', beweeg);
+    balk.addEventListener('pointerup', () => { balk.removeEventListener('pointermove', beweeg); bewaarZweef(); plaats(); }, { once: true });
+  });
+  if (typeof ResizeObserver !== 'undefined') {
+    let klok = null;
+    new ResizeObserver(() => {
+      if (plek() !== 'float' || el.hasAttribute('data-dicht')) return;
+      clearTimeout(klok);
+      klok = setTimeout(bewaarZweef, 300);
+    }).observe(el);
+  }
   // The drawer sits inside the page view: keep its clicks, keys and scrolling
   // to itself, or the page view takes the focus back (typing in a field then
   // went to the app's shortcuts) and treats clicks as clicks on the sheet.
@@ -152,10 +580,23 @@ function maakLade() {
   // The page view moves and resizes as the app's side panels open and close.
   const mv = document.querySelector('.main-view');
   if (mv && typeof ResizeObserver !== 'undefined') { lade.waker = new ResizeObserver(plaats); lade.waker.observe(mv); }
+  zetDockRuimte();
+  hangInPaneel();
+  volgPaneel(plek() === 'panel');
+  // Auto-hide: a drawer opened by a selection folds away when nothing is
+  // selected any more, whatever cleared the selection.
+  lade.selKlok = setInterval(() => {
+    if (!lade || !doorSelectie || !autoVerberg() || lade.el.hasAttribute('data-dicht')) return;
+    let sel = null;
+    try { sel = vorigApi?.getSelectedAnnotations?.(); } catch {}
+    if (!Array.isArray(sel) || sel.length) return;
+    if (overLade || lade.el.contains(lade.el.ownerDocument.activeElement)) return;
+    zetOpen(false);
+  }, 500);
   requestAnimationFrame(plaats);
   lijf.replaceChildren(leeg());
   zetTab('elementen');   // nothing selected yet: find and place
-  zetOpen(isOpen());
+  zetOpen((gedockt() && !autoVerberg()) || (isOpen() && !autoVerberg() && plek() !== 'float'));
   return lade;
 }
 
@@ -226,7 +667,9 @@ export function toonLadeTab(id, { wissel = false } = {}) {
 }
 
 function toonExtraTabjes() {
-  for (const b of lade?.tabjes || []) if (EXTRA.includes(b.dataset.tab)) b.hidden = !extraTabs[b.dataset.tab] || !tabAan(b.dataset.tab);
+  for (const b of lade?.tabjes || []) {
+    if (EXTRA.includes(b.dataset.tab)) b.hidden = !extraTabs[b.dataset.tab] || !tabAan(b.dataset.tab);
+  }
 }
 
 export const ladeTabAan = tabAan;
@@ -258,6 +701,14 @@ export function verwijderLade() {
   if (!lade) return;
   lade.el.remove();
   lade.tab.remove();
+  document.querySelector('.s43d-menu')?.remove();
+  clearInterval(lade.selKlok);
+  if (buiten) sluitBuiten();
+  volgPaneel(false);
+  sectie?.remove();
+  sectie = null;
+  const mv = document.querySelector('.main-view');
+  if (mv) { mv.style.marginRight = ''; mv.style.marginLeft = ''; }
   lade.waker?.disconnect();
   window.removeEventListener('resize', plaats);
   lade = null;
@@ -273,7 +724,8 @@ function leeg() {
 function notitie() {
   const n = document.createElement('div');
   n.style.cssText = 'padding:6px 8px;font-size:12px;opacity:.75;';
-  n.textContent = 'Seed43 options are in the Seed43 Properties drawer (tab on the right of the page).';
+  n.textContent = plek() === 'float' ? 'Seed43 options are in the Seed43 Properties window.'
+    : `Seed43 options are in the Seed43 Properties drawer (${plek().endsWith('left') ? 'left' : 'right'} of the page).`;
   return n;
 }
 
@@ -380,13 +832,14 @@ export function registreerEigenschappen(api, type, renderFn) {
   vorigRender[type] = renderFn;
   api0 = api0 || api;
   api.registerPropertyPanel(type, (ann, update, commit, cancel) => {
-    if (!vensterAan()) {
+    if (inAppPaneel()) {
       // Drawer off: the form is in the app's Properties panel; the editing
       // guide shows the first time each item is selected there.
       return renderFn(ann, update, commit, cancel);
     }
     if (!ann) { try { renderFn(null, update, commit, cancel); } catch {} return null; }
-    return notitie();
+    // In the panel already as our own section: no note as well.
+    return plek() === 'panel' ? null : notitie();
   });
   api.registerSelectionListener(type, (ann) => {
     // Deselected: the next selection may show the card and guide again
@@ -399,14 +852,24 @@ export function registreerEigenschappen(api, type, renderFn) {
     if (ann) {
       clearTimeout(wis);
       toon(api, renderFn, ann);
-      if (lade?.el.hasAttribute('data-dicht')) meldGesloten(ann);
+      // Auto-hide: selecting a Seed43 item opens it.
+      if (autoVerberg()) { zetOpen(true); doorSelectie = true; }
+      else if (lade?.el.hasAttribute('data-dicht')) meldGesloten(ann);
       return;
     }
     // A deselect calls every type's listener: clear once, unless something
     // was selected again straight after (moving to another Seed43 item).
     const nu = teller;
     clearTimeout(wis);
-    wis = setTimeout(() => { if (teller === nu && lade) { lade.lijf.replaceChildren(leeg()); zetTab('elementen'); } }, 0);
+    wis = setTimeout(() => {
+      if (teller !== nu || !lade) return;
+      lade.lijf.replaceChildren(leeg());
+      zetTab('elementen');
+      // Auto-hide: nothing selected any more, so it folds away (not while the
+      // pointer is on it or something in it has the focus).
+      if (autoVerberg() && !lade.el.hasAttribute('data-dicht') && !overLade
+        && !lade.el.contains(lade.el.ownerDocument.activeElement)) zetOpen(false);
+    }, 0);
   });
 }
 
@@ -437,7 +900,7 @@ export function wisselVenster() {
 export function registreerMeervoud(api, typen, bouw) {
   if (typeof api.onSelectionChange !== 'function') return null;
   const toonMeer = (sel) => {
-    if (!vensterAan()) return;
+    if (inAppPaneel()) return;
     const onze = (sel || []).filter((a) => typen.includes(a.type));
     if (onze.length < 2) return;
     teller++;

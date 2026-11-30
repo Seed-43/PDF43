@@ -159,6 +159,19 @@ let lidStart = null;    // first click of a member: { x, y, page, druk: { cx, cy
 let laatste = null;     // last pointer: { cx, cy, ctrlKey, shiftKey, metaKey }
 let richting = null;    // locked direction with Shift / Ctrl: { stap, hoek }
 let geselecteerd = null;   // id of the selected Seed43 element
+
+/**
+ * Is this element still selected? Asked of the app itself, not only of the
+ * selection events (a click on empty page or Esc can clear the selection
+ * without Seed43 hearing of it), so the tip cards close with the selection.
+ */
+function nogGeselecteerd(api, id) {
+  try {
+    const sel = api.getSelectedAnnotations?.();
+    if (Array.isArray(sel)) return sel.some((a) => a.id === id);
+  } catch {}
+  return geselecteerd === id;
+}
 let greepSleep = null;  // grip being dragged: { id, soort, page }
 
 const isPlaatsTool = (api) => ONZE.includes(api.getCurrentTool?.());
@@ -1064,14 +1077,14 @@ export function startElementen(api) {
   bijGeslotenEigenschappen((ann, open) => {
     if (!ONZE.includes(ann?.type)) return;
     const naam = ann.element ? (ann.element.shape === 'bracing' ? 'This bracing line' : labelNaam(ann.element) || ann.element.bolt?.name || 'This element') : 'This element';
-    toonEigenschappenHint({ naam, open, nogBezig: () => geselecteerd === ann.id });
+    toonEigenschappenHint({ naam, open, nogBezig: () => nogGeselecteerd(api, ann.id) });
   });
   // The editing guide for the selected kind, when its properties are on show.
   bijEigenschappen((ann) => {
     if (!ONZE.includes(ann?.type)) return;
     const soort = ann.type === BOUTEN ? 'bout-sel' : ann.type === SECTIE ? 'sectie-sel'
       : ann.element?.shape === 'bracing' ? 'bracing-sel' : 'lid-sel';
-    toonGids(soort, { nogBezig: () => geselecteerd === ann.id });
+    toonGids(soort, { nogBezig: () => nogGeselecteerd(api, ann.id) });
   });
   for (const type of ONZE) api.registerSelectionListener(type, (ann) => { geselecteerd = ann?.id || null; startLus(api); });
   stopElementen();
