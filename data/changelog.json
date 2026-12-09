@@ -1,5 +1,15 @@
 [
   {
+    "version": "26.12.9.4",
+    "date": "2026-12-09",
+    "notes": {
+      "New": [
+        "Elements: a label moved to the side of its element now has a short flat line at the middle of the text, and the arrow bends off its end to the element",
+        "Ready for the Seed43 Field extension (for Seed43 Field users, installed from Field): when it is installed it adds a Field section to the Seed43 tab, and its Field tab takes the Collab tab's place in the Seed43 drawer"
+      ]
+    }
+  },
+  {
     "version": "26.12.9",
     "date": "2026-12-09",
     "notes": {
