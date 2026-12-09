@@ -17,7 +17,7 @@ import { registreerOcr, stopOcr } from './ocr/engine.js';
 import { startStamps, bladVenster } from './stamps/index.js';
 import { startElementen, stopElementen, plaatsBracing } from './library/elements.js';
 import { openBibliotheek } from './library/window.js';
-import { openAbout } from './about.js';
+import { openAbout, VERSIE } from './about.js';
 import { autoLink, samenvatting } from './links/index.js';
 import * as melding from './links/melding.js';
 import { tipsAan, wisselTips } from './library/gids.js';
@@ -25,6 +25,7 @@ const ICOON_TIPS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 import { vensterAan, wisselVenster, startLade, verwijderLade, bijAanUit, wisselLadeTab, ladeTabAan } from './eigenschappen.js';
 import { startCollab } from './collab/index.js';
 import { startWeb } from './web/index.js';
+import { startKoppeling, stopKoppeling, koppelGroepen, collabVervanger } from './koppeling.js';
 
 const OPSLAG = 'seed43.tools';
 const ZICHTBAAR = 'seed43.ribbon';
@@ -108,6 +109,18 @@ export async function activate(api) {
   try { startLade(api); } catch (e) { console.warn('[seed43] properties drawer:', e); }
   if (!WEB) {
     try { startCollab(api); } catch (e) { console.warn('[seed43] collab:', e); }
+  }
+
+  // The door for the Seed43 Field extension (koppeling.js): its section joins
+  // this ribbon tab, and its drawer tab stands in for Collab.
+  if (!WEB) {
+    try {
+      startKoppeling({
+        versie: VERSIE,
+        herbouw: () => { if (api.features?.ribbonTabs === true) bouwTab(api, aan); },
+        update: (id, changes) => tab?.update(id, changes),
+      });
+    } catch (e) { console.warn('[seed43] koppeling:', e); }
   }
 
   if (api.features?.ribbonTabs !== true) return;
@@ -240,10 +253,14 @@ function bouwTab(api, aan) {
       },
       ...(zie('stamps') ? [ladeKnop('smart-stamps', 'stempels', 'Smart Stamps', ICOON_STEMPEL,
         { en: 'Smart Stamps tab in the Seed43 drawer on or off. On: search and place a stamp, or open the Builder.', nl: 'Tabblad Slimme stempels in de Seed43-lade aan of uit.' })] : []),
-      ...(zie('collab') ? [ladeKnop('collab', 'collab', 'Collab', ICOON_COLLAB,
-        { en: 'Collab tab in the Seed43 drawer on or off. On: share a PDF by key and mark it up together.', nl: 'Tabblad Collab in de Seed43-lade aan of uit.' })] : []),
+      // With the Seed43 Field extension in, its tab stands in for Collab's.
+      ...(collabVervanger() ? [ladeKnop('collab', 'collab', collabVervanger().tab.label || 'Field', collabVervanger().icon || ICOON_COLLAB,
+        collabVervanger().tab.title || 'Field tab in the Seed43 drawer on or off')]
+        : zie('collab') ? [ladeKnop('collab', 'collab', 'Collab', ICOON_COLLAB,
+          { en: 'Collab tab in the Seed43 drawer on or off. On: share a PDF by key and mark it up together.', nl: 'Tabblad Collab in de Seed43-lade aan of uit.' })] : []),
       ],
     },
+    ...koppelGroepen(),
     ...alle.map((g) => ({ ...g, items: g.items.filter((it) => zie(welk[it.id] || it.id)) })).filter((g) => g.items.length),
   ];
   tab = api.registerRibbonTab({ id: 'main', label: 'Seed43', groups });
@@ -251,6 +268,7 @@ function bouwTab(api, aan) {
 }
 
 export async function deactivate(api) {
+  stopKoppeling();
   tab = null;
   verwijderLade();
   stopElementen();

@@ -585,6 +585,7 @@ function maakLade() {
   });
   houder().append(el, tab);
   lade = { el, lijf, kies, extra, tab, tabjes, snel: null };
+  zetCollabKnop();
   toonExtraTabjes();
   window.addEventListener('resize', plaats);
   // The page view moves and resizes as the app's side panels open and close.
@@ -641,10 +642,33 @@ function zetTab(naam, opZoek = false) {
   }
 }
 
-/** Called by stamps/index.js: `t` is { bouw, ververs }, or null when stamps stop. */
+// The Seed43 Field extension (koppeling.js) can take the Collab tab's place:
+// its tab shows instead, and Collab's own registration waits to come back.
+let collabEigen = null;     // Collab's own tab, while the Field tab stands in for it
+let collabVervanger = null; // { bouw, ververs, label, title } from the Field extension
+
 /** Called by stamps/index.js and collab/index.js: `t` is { bouw, ververs }, or null to hide the tab. */
 export function registreerLadeTab(id, t) {
   if (!EXTRA.includes(id)) throw new Error('unknown drawer tab ' + id);
+  if (id === 'collab') { collabEigen = t; if (collabVervanger) return; }
+  zetLadeTab(id, t);
+}
+
+/** The Field extension's tab in the Collab tab's place, or null to give Collab its tab back. */
+export function vervangCollabTab(t) {
+  collabVervanger = t || null;
+  zetCollabKnop();
+  zetLadeTab('collab', collabVervanger || collabEigen);
+}
+
+function zetCollabKnop() {
+  const b = lade?.tabjes?.find((x) => x.dataset.tab === 'collab');
+  if (!b) return;
+  b.textContent = collabVervanger?.label || 'Collab';
+  b.title = collabVervanger?.title || 'Seed43 Collab: share a PDF and mark it up together';
+}
+
+function zetLadeTab(id, t) {
   extraTabs[id] = t;
   if (!lade) return;
   const x = lade.extra[id];
