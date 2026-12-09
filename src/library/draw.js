@@ -255,8 +255,9 @@ export function tekenSectie(ctx, ann) {
       ctx.fillStyle = kleur;
       ctx.font = '7px Arial, sans-serif';
       ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.fillText(labelNaam(el), cx, cy + h / 2 + 2);
+      // Below the section, or above it when the label was put on the other side.
+      ctx.textBaseline = el.labelOm ? 'bottom' : 'top';
+      ctx.fillText(labelNaam(el), cx, el.labelOm ? cy - h / 2 - 2 : cy + h / 2 + 2);
     }
   }
   ctx.restore();
@@ -581,7 +582,7 @@ export function labelPlek(ann) {
     let hoek = Math.atan2(g.uy, g.ux);
     if (hoek > Math.PI / 2 || hoek < -Math.PI / 2) hoek += Math.PI;
     const mx = (g.ax + g.bx) / 2, my = (g.ay + g.by) / 2;
-    const af = (g.p.breedte * g.k) / 2 + 3 + LABEL_PT / 2;
+    const af = ((g.p.breedte * g.k) / 2 + 3 + LABEL_PT / 2) * (el.labelOm ? -1 : 1);
     thuis = { x: mx + af * Math.sin(hoek), y: my - af * Math.cos(hoek) };
     // The arrow ends on the member's edge, at the point nearest the text.
     const L = Math.hypot(g.bx - g.ax, g.by - g.ay) || 1;
@@ -593,13 +594,23 @@ export function labelPlek(ann) {
     const m = ann.type === 'seed43Section' ? sectieMaat(el) : null;
     if (!m) return null;
     const cx = ann.x + m.w / 2, cy = ann.y + m.h / 2;
-    thuis = { x: cx, y: cy + m.h / 2 + 2 + LABEL_PT / 2 };
+    thuis = { x: cx, y: el.labelOm ? cy - m.h / 2 - 2 - LABEL_PT / 2 : cy + m.h / 2 + 2 + LABEL_PT / 2 };
     // The arrow ends on the section's outline (its box), on the line to the text.
     const vx = x() - cx, vy = y() - cy;
     const f = Math.min(Math.abs(vx) > 1e-6 ? (m.w / 2) / Math.abs(vx) : Infinity, Math.abs(vy) > 1e-6 ? (m.h / 2) / Math.abs(vy) : Infinity, 1);
     doel = { x: cx + vx * f, y: cy + vy * f };
   }
   return { thuis, x: x(), y: y(), verplaatst: Math.hypot(dx, dy) > 1.5, doel };
+}
+
+/** The label's two snap places: its usual side and the other side (labelOm). */
+export function labelPlekken(ann) {
+  const el = ann?.element;
+  if (!el) return [];
+  const zonder = { ...el, labelDx: 0, labelDy: 0 };
+  const a = labelPlek({ ...ann, element: { ...zonder, labelOm: false } });
+  const b = labelPlek({ ...ann, element: { ...zonder, labelOm: true } });
+  return [a && { om: false, x: a.thuis.x, y: a.thuis.y }, b && { om: true, x: b.thuis.x, y: b.thuis.y }].filter(Boolean);
 }
 
 /** A moved label: level text at its place, and an arrow from the text to the element. */
@@ -711,9 +722,10 @@ export function tekenLid(ctx, ann) {
     ctx.fillStyle = kleur;
     ctx.font = '7px Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
+    // Above the member, or below it when the label was put on the other side.
+    ctx.textBaseline = el.labelOm ? 'top' : 'bottom';
     const lengte = Math.round(g.L / g.k);
-    ctx.fillText(`${labelNaam(el)}${el.showLength === false ? '' : `  L=${lengte}`}`, 0, -af);
+    ctx.fillText(`${labelNaam(el)}${el.showLength === false ? '' : `  L=${lengte}`}`, 0, el.labelOm ? af : -af);
   }
   ctx.restore();
 }

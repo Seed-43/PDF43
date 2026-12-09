@@ -118,7 +118,7 @@ import { laadBibliotheek, categorie, geladenBibliotheek, regioVan } from './stor
 import { laadCad, cadVan, cadView, armHoek } from './cad.js';
 import { leesRegios } from './window.js';
 import { BRACING_STANDAARD, BRACING_CODES, bracingLengte, bracingRaak } from './bracing.js';
-import { sectieMaat, tekenSectie, boutMaat, tekenBoutGroep, boutGroep, boutZijaanzicht, boutOpties, tekenLid, lidBounds, lidGeometrie, labelPlek, BEVESTIGINGEN, AANTAL_VORMEN, metAantal, labelNaam, UITLIJNING, sectieVorm } from './draw.js';
+import { sectieMaat, tekenSectie, boutMaat, tekenBoutGroep, boutGroep, boutZijaanzicht, boutOpties, tekenLid, lidBounds, lidGeometrie, labelPlek, labelPlekken, BEVESTIGINGEN, AANTAL_VORMEN, metAantal, labelNaam, UITLIJNING, sectieVorm } from './draw.js';
 import { SECTIE, BOUTEN, LID, ONZE, GREEP_NAAM, grepen, zoekSnap, haaks, haaksStap, lidPunten } from './snap.js';
 import { startOverlay, stopOverlay, meldStaat, ijk, naarPagina, zoomVan, teken, tekenSnap, tekenGrepen, tekenElastiek } from './overlay.js';
 
@@ -344,11 +344,12 @@ function geselecteerdeAnn(api) {
 function greepWijziging(ann, soort, x, y) {
   // The label grip: keep the label's offset from its own place (back near it: in its place again).
   if (soort === 'label') {
+    // Near its usual place or the other side: it snaps there, without an arrow.
+    const plek = labelPlekken(ann).find((p) => Math.hypot(x - p.x, y - p.y) < 6);
+    if (plek) return { element: { ...ann.element, labelOm: plek.om, labelDx: 0, labelDy: 0 } };
     const lp = labelPlek(ann);
     if (!lp) return {};
-    let dx = x - lp.thuis.x, dy = y - lp.thuis.y;
-    if (Math.hypot(dx, dy) < 4) { dx = 0; dy = 0; }
-    return { element: { ...ann.element, labelDx: Math.round(dx * 100) / 100, labelDy: Math.round(dy * 100) / 100 } };
+    return { element: { ...ann.element, labelDx: Math.round((x - lp.thuis.x) * 100) / 100, labelDy: Math.round((y - lp.thuis.y) * 100) / 100 } };
   }
   if (ann.type === LID) {
     const c = {};
@@ -700,8 +701,8 @@ function sectiePaneel() {
     schaalVeld(el, ann, update, sectieMaat);
     veld(el, 'Label', keuze([['1', 'Show'], ['0', 'Hide']], e.label === false ? '0' : '1',
       (v) => werkBij(ann, update, sectieMaat, (x) => { x.label = v === '1'; })));
-    if (e.labelDx || e.labelDy) {
-      veld(el, 'Label place', knopje('Put label back', () => werkBij(ann, update, sectieMaat, (x) => { delete x.labelDx; delete x.labelDy; })));
+    if (e.labelDx || e.labelDy || e.labelOm) {
+      veld(el, 'Label place', knopje('Put label back', () => werkBij(ann, update, sectieMaat, (x) => { delete x.labelDx; delete x.labelDy; delete x.labelOm; })));
     }
     if (AANTAL_VORMEN.includes(e.shape)) {
       veld(el, 'Members', keuze([1, 2, 3, 4, 5, 6].map((n) => [String(n), n === 1 ? 'Single' : `${n} side by side (${n}/)`]), String(e.aantal || 1),
@@ -872,8 +873,8 @@ function lidPaneel() {
     veld(el, 'Line at', keuze(Object.entries(UITLIJNING), e.uitlijn || 'centre', (v) => zet((x) => { if (v === 'centre') delete x.uitlijn; else x.uitlijn = v; })));
     veld(el, 'Label', keuze([['1', 'Name and length'], ['n', 'Name only'], ['0', 'Hide']], e.label === false ? '0' : e.showLength === false ? 'n' : '1',
       (v) => zet((x) => { x.label = v !== '0'; x.showLength = v === '1'; })));
-    if (e.labelDx || e.labelDy) {
-      veld(el, 'Label place', knopje('Put label back', () => zet((x) => { delete x.labelDx; delete x.labelDy; })));
+    if (e.labelDx || e.labelDy || e.labelOm) {
+      veld(el, 'Label place', knopje('Put label back', () => zet((x) => { delete x.labelDx; delete x.labelDy; delete x.labelOm; })));
     }
     if (AANTAL_VORMEN.includes(e.shape)) {
       veld(el, 'Members', keuze([1, 2, 3, 4, 5, 6].map((n) => [String(n), n === 1 ? 'Single' : `${n} side by side (${n}/)`]), String(e.aantal || 1),
