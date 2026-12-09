@@ -484,7 +484,7 @@ function zetGedeeldeKleur(id, kleur) {
   const al = api0.getAnnotations().find((a) => a.type === QA_TYPE);
   const qaColours = { ...(al?.qaColours || {}), [id]: kleur };
   if (al) api0.applyAnnotationBatch([{ op: 'update', id: al.id, changes: { qaColours } }]);
-  else api0.applyAnnotationBatch([{ op: 'create', annotation: { type: QA_TYPE, page: 1, x: 0, y: 0, width: 0, height: 0, opacity: 0, qaColours, subject: 'Seed43 Collab QA colours' } }]);
+  else api0.applyAnnotationBatch([{ op: 'create', annotation: { type: QA_TYPE, page: 1, x: 0, y: 0, width: 0, height: 0, opacity: 0, qaColours } }]);
   verversQa();
   teken();
 }

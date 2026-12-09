@@ -248,12 +248,16 @@ export function tekenSectie(ctx, ann) {
   const kleur = el.color || (fix ? FIXING : v.hout ? HOUT : STAAL);
   tekenVorm(ctx, v, cx, cy, k, el.rotation || 0, kleur, fix ? FIXING_VUL : v.hout ? HOUT_VUL : 'rgba(29, 78, 216, 0.18)');
   if (el.label !== false) {
-    const { h } = m;
-    ctx.fillStyle = kleur;
-    ctx.font = '7px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillText(labelNaam(el), cx, cy + h / 2 + 2);
+    const lp = labelPlek(ann);
+    if (lp?.verplaatst) tekenLeider(ctx, lp, labelNaam(el), kleur);
+    else {
+      const { h } = m;
+      ctx.fillStyle = kleur;
+      ctx.font = '7px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(labelNaam(el), cx, cy + h / 2 + 2);
+    }
   }
   ctx.restore();
 }
@@ -556,6 +560,75 @@ export function metAantal(el, n) {
 }
 
 /** The label: the user's own text, else 2/140x45 for doubled members, else the name. */
+// ── Label with an arrow ───────────────────────────────────────────────────
+// A label has a grip (a dot on the text). Dragged away from its element it is
+// drawn level, and an arrow in the element's colour runs from the text to the
+// element. The offset from the label's own place is kept on the element
+// (labelDx, labelDy in points); dragged back, it sits in its place again.
+
+const LABEL_PT = 7;
+
+/** Where the label is: { thuis, x, y, verplaatst, doel } (doel: where the arrow ends), or null. */
+export function labelPlek(ann) {
+  const el = ann?.element;
+  if (!el || el.label === false) return null;
+  let thuis, doel;
+  const dx = Number(el.labelDx) || 0, dy = Number(el.labelDy) || 0;
+  const x = () => thuis.x + dx, y = () => thuis.y + dy;
+  if (ann.type === 'seed43Member') {
+    if (el.shape === 'bracing') return null;
+    const g = lidGeometrie(ann);
+    let hoek = Math.atan2(g.uy, g.ux);
+    if (hoek > Math.PI / 2 || hoek < -Math.PI / 2) hoek += Math.PI;
+    const mx = (g.ax + g.bx) / 2, my = (g.ay + g.by) / 2;
+    const af = (g.p.breedte * g.k) / 2 + 3 + LABEL_PT / 2;
+    thuis = { x: mx + af * Math.sin(hoek), y: my - af * Math.cos(hoek) };
+    // The arrow ends on the member's edge, at the point nearest the text.
+    const L = Math.hypot(g.bx - g.ax, g.by - g.ay) || 1;
+    const t = Math.max(0, Math.min(L, (x() - g.ax) * g.ux + (y() - g.ay) * g.uy));
+    const px = g.ax + g.ux * t, py = g.ay + g.uy * t;
+    const hw = (g.p.breedte * g.k) / 2, zijde = Math.sign((x() - px) * g.nx + (y() - py) * g.ny) || 1;
+    doel = { x: px + g.nx * hw * zijde, y: py + g.ny * hw * zijde };
+  } else {
+    const m = ann.type === 'seed43Section' ? sectieMaat(el) : null;
+    if (!m) return null;
+    const cx = ann.x + m.w / 2, cy = ann.y + m.h / 2;
+    thuis = { x: cx, y: cy + m.h / 2 + 2 + LABEL_PT / 2 };
+    // The arrow ends on the section's outline (its box), on the line to the text.
+    const vx = x() - cx, vy = y() - cy;
+    const f = Math.min(Math.abs(vx) > 1e-6 ? (m.w / 2) / Math.abs(vx) : Infinity, Math.abs(vy) > 1e-6 ? (m.h / 2) / Math.abs(vy) : Infinity, 1);
+    doel = { x: cx + vx * f, y: cy + vy * f };
+  }
+  return { thuis, x: x(), y: y(), verplaatst: Math.hypot(dx, dy) > 1.5, doel };
+}
+
+/** A moved label: level text at its place, and an arrow from the text to the element. */
+export function tekenLeider(ctx, lp, tekst, kleur) {
+  ctx.save();
+  ctx.font = `${LABEL_PT}px Arial, sans-serif`;
+  ctx.fillStyle = kleur; ctx.strokeStyle = kleur;
+  ctx.textBaseline = 'middle';
+  // The text sits on the side away from the element; the arrow leaves its nearest edge.
+  let start;
+  if (lp.x > lp.doel.x + 4) { ctx.textAlign = 'left'; start = { x: lp.x - 1.5, y: lp.y }; }
+  else if (lp.x < lp.doel.x - 4) { ctx.textAlign = 'right'; start = { x: lp.x + 1.5, y: lp.y }; }
+  else { ctx.textAlign = 'center'; start = { x: lp.x, y: lp.y + (lp.y < lp.doel.y ? LABEL_PT / 2 + 1 : -LABEL_PT / 2 - 1) }; }
+  ctx.fillText(tekst, lp.x, lp.y);
+  const L = Math.hypot(lp.doel.x - start.x, lp.doel.y - start.y);
+  if (L > 6) {
+    const ux = (lp.doel.x - start.x) / L, uy = (lp.doel.y - start.y) / L;
+    const kop = 4.5, breed = 2;
+    ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(lp.doel.x - ux * kop, lp.doel.y - uy * kop); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(lp.doel.x, lp.doel.y);
+    ctx.lineTo(lp.doel.x - ux * kop - uy * breed, lp.doel.y - uy * kop + ux * breed);
+    ctx.lineTo(lp.doel.x - ux * kop + uy * breed, lp.doel.y - uy * kop - ux * breed);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function labelNaam(el) {
   if (el?.labelTekst) return el.labelTekst;
   const naam = el?.enkel?.name || el?.item?.name || '';
@@ -624,8 +697,11 @@ export function tekenLid(ctx, ann) {
   ctx.lineTo(g.bx + g.ux * over, g.by + g.uy * over);
   ctx.stroke();
   ctx.setLineDash([]);
-  // Label above the member, readable (never upside down)
-  if (el.label !== false) {
+  // Label above the member, readable (never upside down); moved away by its
+  // grip: level text with an arrow to the member.
+  const lpl = el.label !== false ? labelPlek(ann) : null;
+  if (lpl?.verplaatst) tekenLeider(ctx, lpl, `${labelNaam(el)}${el.showLength === false ? '' : `  L=${Math.round(lidGeometrie(ann).L / lidGeometrie(ann).k)}`}`, kleur);
+  else if (el.label !== false) {
     let hoek = Math.atan2(g.uy, g.ux);
     if (hoek > Math.PI / 2 || hoek < -Math.PI / 2) hoek += Math.PI;
     const mx = (g.ax + g.bx) / 2, my = (g.ay + g.by) / 2;

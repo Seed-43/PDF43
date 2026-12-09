@@ -11,6 +11,7 @@
 // midpoint or centre to move. Space rotates the selected element (or the
 // one being placed) by 90 degrees.
 
+import { metNotitie, zonderNotitieBijOpslaan } from '../notities.js';
 import { registreerEigenschappen, registreerMeervoud, bijEigenschappen, bijGeslotenEigenschappen } from '../eigenschappen.js';
 import { formulier, kop, groep, veld, waarde, tip } from '../formulier.js';
 import { maakMaatschets, maakBoutSchets } from './maatschets.js';
@@ -117,7 +118,7 @@ import { laadBibliotheek, categorie, geladenBibliotheek, regioVan } from './stor
 import { laadCad, cadVan, cadView, armHoek } from './cad.js';
 import { leesRegios } from './window.js';
 import { BRACING_STANDAARD, BRACING_CODES, bracingLengte, bracingRaak } from './bracing.js';
-import { sectieMaat, tekenSectie, boutMaat, tekenBoutGroep, boutGroep, boutZijaanzicht, boutOpties, tekenLid, lidBounds, lidGeometrie, BEVESTIGINGEN, AANTAL_VORMEN, metAantal, labelNaam, UITLIJNING, sectieVorm } from './draw.js';
+import { sectieMaat, tekenSectie, boutMaat, tekenBoutGroep, boutGroep, boutZijaanzicht, boutOpties, tekenLid, lidBounds, lidGeometrie, labelPlek, BEVESTIGINGEN, AANTAL_VORMEN, metAantal, labelNaam, UITLIJNING, sectieVorm } from './draw.js';
 import { SECTIE, BOUTEN, LID, ONZE, GREEP_NAAM, grepen, zoekSnap, haaks, haaksStap, lidPunten } from './snap.js';
 import { startOverlay, stopOverlay, meldStaat, ijk, naarPagina, zoomVan, teken, tekenSnap, tekenGrepen, tekenElastiek } from './overlay.js';
 
@@ -254,9 +255,9 @@ function plaatsingsType(api, soort) {
       const element = nieuwElement(api, soort, keuze, page, p.x, p.y);
       const m = maat(element);
       try { telGebruik(keuze); } catch {}
-      return { type: soort, x: p.x - m.w / 2, y: p.y - m.h / 2, width: m.w, height: m.h, element, subject: element.item?.name || element.bolt?.name || '' };
+      return { type: soort, x: p.x - m.w / 2, y: p.y - m.h / 2, width: m.w, height: m.h, element, ...metNotitie(element.item?.name || element.bolt?.name) };
     },
-    render(ctx, ann) { (soort === SECTIE ? tekenSectie : tekenBoutGroep)(ctx, ann); },
+    render(ctx, ann) { zonderNotitieBijOpslaan(ctx, ann); (soort === SECTIE ? tekenSectie : tekenBoutGroep)(ctx, ann); },
     getBounds(ann) {
       const m = ann.element ? maat(ann.element) : { w: ann.width || 0, h: ann.height || 0 };
       return { x: ann.x, y: ann.y, width: m.w, height: m.h };
@@ -274,7 +275,7 @@ function lidAnnotatie(api, keuze, page, a, b) {
     type: LID, startX: a.x, startY: a.y, endX: b.x, endY: b.y,
     element: { category: keuze.category, shape: keuze.shape, item: kopie(keuze.item), view: keuze.view || 'elevation', label: true,
       ...(keuze.uitlijn && keuze.uitlijn !== 'centre' ? { uitlijn: keuze.uitlijn } : {}), ...extraVan(keuze), ...schaal },
-    subject: labelNaam(keuze),
+    ...metNotitie(labelNaam(keuze)),
   };
   const bb = lidBounds(ann);
   return { ...ann, x: bb.x, y: bb.y, width: bb.width, height: bb.height };
@@ -318,7 +319,7 @@ function lidType(api) {
       if (!keuze?.item || Math.hypot(cx - sx, cy - sy) < 2) return;
       tekenLid(ctx, lidAnnotatie(api, keuze, state.currentPage || 1, { x: sx, y: sy }, { x: cx, y: cy }));
     },
-    render(ctx, ann) { tekenLid(ctx, ann); },
+    render(ctx, ann) { zonderNotitieBijOpslaan(ctx, ann); tekenLid(ctx, ann); },
     getBounds(ann) { return ann.element ? lidBounds(ann) : { x: ann.x, y: ann.y, width: ann.width || 0, height: ann.height || 0 }; },
     hitTest(px, py, ann, tol = 2) {
       if (!ann.element) return false;
@@ -341,6 +342,14 @@ function geselecteerdeAnn(api) {
 
 /** The element with one grip moved to (x, y): the changes for the host. */
 function greepWijziging(ann, soort, x, y) {
+  // The label grip: keep the label's offset from its own place (back near it: in its place again).
+  if (soort === 'label') {
+    const lp = labelPlek(ann);
+    if (!lp) return {};
+    let dx = x - lp.thuis.x, dy = y - lp.thuis.y;
+    if (Math.hypot(dx, dy) < 4) { dx = 0; dy = 0; }
+    return { element: { ...ann.element, labelDx: Math.round(dx * 100) / 100, labelDy: Math.round(dy * 100) / 100 } };
+  }
   if (ann.type === LID) {
     const c = {};
     if (soort === 'A') Object.assign(c, { startX: x, startY: y });
@@ -358,6 +367,7 @@ function greepWijziging(ann, soort, x, y) {
 
 /** Where a dragged grip goes: snapped, or square to the fixed end with Ctrl / Shift. */
 function greepPunt(api, ann, soort, p) {
+  if (soort === 'label') return { x: p.x, y: p.y, snap: null };   // a label goes where it is put
   const stap = haaksStap(laatste);
   if (stap && ann.type === LID && (soort === 'A' || soort === 'B')) {
     const vast = soort === 'A' ? { x: ann.endX, y: ann.endY } : { x: ann.startX, y: ann.startY };
@@ -619,6 +629,15 @@ function keuze(opties, waarde, wijzig) {
   return s;
 }
 
+/** A small button for the Properties form. */
+function knopje(tekst, actie) {
+  const b = document.createElement('button');
+  b.textContent = tekst;
+  b.style.cssText = 'font:inherit;font-size:12px;padding:2px 8px;cursor:pointer;';
+  b.addEventListener('click', (e) => { e.preventDefault(); actie(); });
+  return b;
+}
+
 /** Change the element, keeping its centre where it is. */
 function werkBij(ann, update, maat, wijzig) {
   const oud = maat(ann.element);
@@ -681,6 +700,9 @@ function sectiePaneel() {
     schaalVeld(el, ann, update, sectieMaat);
     veld(el, 'Label', keuze([['1', 'Show'], ['0', 'Hide']], e.label === false ? '0' : '1',
       (v) => werkBij(ann, update, sectieMaat, (x) => { x.label = v === '1'; })));
+    if (e.labelDx || e.labelDy) {
+      veld(el, 'Label place', knopje('Put label back', () => werkBij(ann, update, sectieMaat, (x) => { delete x.labelDx; delete x.labelDy; })));
+    }
     if (AANTAL_VORMEN.includes(e.shape)) {
       veld(el, 'Members', keuze([1, 2, 3, 4, 5, 6].map((n) => [String(n), n === 1 ? 'Single' : `${n} side by side (${n}/)`]), String(e.aantal || 1),
         (v) => ((w) => werkBij(ann, update, sectieMaat, w))((x) => { metAantal(x, Number(v)); })));
@@ -850,6 +872,9 @@ function lidPaneel() {
     veld(el, 'Line at', keuze(Object.entries(UITLIJNING), e.uitlijn || 'centre', (v) => zet((x) => { if (v === 'centre') delete x.uitlijn; else x.uitlijn = v; })));
     veld(el, 'Label', keuze([['1', 'Name and length'], ['n', 'Name only'], ['0', 'Hide']], e.label === false ? '0' : e.showLength === false ? 'n' : '1',
       (v) => zet((x) => { x.label = v !== '0'; x.showLength = v === '1'; })));
+    if (e.labelDx || e.labelDy) {
+      veld(el, 'Label place', knopje('Put label back', () => zet((x) => { delete x.labelDx; delete x.labelDy; })));
+    }
     if (AANTAL_VORMEN.includes(e.shape)) {
       veld(el, 'Members', keuze([1, 2, 3, 4, 5, 6].map((n) => [String(n), n === 1 ? 'Single' : `${n} side by side (${n}/)`]), String(e.aantal || 1),
         (v) => zet((x) => { metAantal(x, Number(v)); })));
@@ -1038,14 +1063,14 @@ function wisselVorm(ann, naar) {
   if (ann.type === SECTIE && (naar === 'elevation' || naar === 'plan')) {
     const cx = ann.x + (ann.width || 0) / 2, cy = ann.y + (ann.height || 0) / 2;
     const half = 500 * (e.ptsPerMm || 1);
-    const lid = { type: LID, startX: cx - half, startY: cy, endX: cx + half, endY: cy, element: { ...basis, view: naar }, subject: e.item?.name || '' };
+    const lid = { type: LID, startX: cx - half, startY: cy, endX: cx + half, endY: cy, element: { ...basis, view: naar }, ...metNotitie(e.item?.name) };
     const bb = lidBounds(lid);
     nieuw = { ...lid, x: bb.x, y: bb.y, width: bb.width, height: bb.height };
   } else if (ann.type === LID && naar === 'section') {
     const mx = (ann.startX + ann.endX) / 2, my = (ann.startY + ann.endY) / 2;
     const element = { ...basis, rotation: 0 };
     const m = sectieMaat(element);
-    nieuw = { type: SECTIE, x: mx - m.w / 2, y: my - m.h / 2, width: m.w, height: m.h, element, subject: e.item?.name || '' };
+    nieuw = { type: SECTIE, x: mx - m.w / 2, y: my - m.h / 2, width: m.w, height: m.h, element, ...metNotitie(e.item?.name) };
   } else return;
   try {
     const uit = api.applyAnnotationBatch([{ op: 'delete', id: ann.id }, { op: 'create', annotation: { ...nieuw, page: ann.page } }]);
@@ -1324,7 +1349,7 @@ async function plaatsCatalogus(api, { scale = 5, startPage = 1, region } = {}) {
       page += 1; info = await api.getPageInfo(page); x = MARGE; y = MARGE; rijH = 0;
     }
     for (const { element, m } of delen) {
-      ops.push({ op: 'create', annotation: { type: SECTIE, page, x, y, width: m.w, height: m.h, element, subject: it.name } });
+      ops.push({ op: 'create', annotation: { type: SECTIE, page, x, y, width: m.w, height: m.h, element, ...metNotitie(it.name) } });
       x += m.w + TUSSEN;
     }
     x += TUSSEN * 2;

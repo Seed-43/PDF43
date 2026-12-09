@@ -3,14 +3,14 @@
 // member's centre line. Ctrl or Shift keeps a direction horizontal or
 // vertical; both together also allow 45 degrees.
 
-import { sectieMaat, boutMaat, sectieVorm, lidGeometrie } from './draw.js';
+import { sectieMaat, boutMaat, sectieVorm, lidGeometrie, labelPlek } from './draw.js';
 
 export const SECTIE = 'seed43Section';
 export const BOUTEN = 'seed43BoltGroup';
 export const LID = 'seed43Member';
 export const ONZE = [SECTIE, BOUTEN, LID];
 
-export const GREEP_NAAM = { A: 'End A', B: 'End B', mid: 'Midpoint', centre: 'Centre', line: 'On centre line', kant: 'Midpoint of side', hoek: 'Corner', rand: 'Edge' };
+export const GREEP_NAAM = { A: 'End A', B: 'End B', mid: 'Midpoint', centre: 'Centre', line: 'On centre line', kant: 'Midpoint of side', hoek: 'Corner', rand: 'Edge', label: 'Label' };
 
 /** Centre of a section or bolt group (x, y is the top-left of its bounds). */
 export function midden(ann) {
@@ -21,14 +21,17 @@ export function midden(ann) {
 /** The grips of an element: { x, y, soort, id }. */
 export function grepen(ann) {
   if (!ann?.element) return [];
+  // The label's own grip: drag it away and an arrow points back at the element.
+  const lp = labelPlek(ann);
+  const label = lp ? [{ x: lp.x, y: lp.y, soort: 'label', id: ann.id }] : [];
   if (ann.type === LID) {
-    return [
+    return [...label,
       { x: ann.startX, y: ann.startY, soort: 'A', id: ann.id },
       { x: (ann.startX + ann.endX) / 2, y: (ann.startY + ann.endY) / 2, soort: 'mid', id: ann.id },
       { x: ann.endX, y: ann.endY, soort: 'B', id: ann.id },
     ];
   }
-  if (ann.type === SECTIE || ann.type === BOUTEN) return [{ ...midden(ann), soort: 'centre', id: ann.id }];
+  if (ann.type === SECTIE || ann.type === BOUTEN) return [{ ...midden(ann), soort: 'centre', id: ann.id }, ...label];
   return [];
 }
 

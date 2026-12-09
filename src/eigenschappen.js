@@ -18,6 +18,7 @@
 //   panel          Seed43 properties in the app's Properties panel; the drawer
 //                  keeps Elements, Stamps and Collab
 
+import { notitiesAan, zetNotities } from './notities.js';
 import { stijl as formStijl } from './formulier.js';
 
 const AAN = 'seed43.eigenschappenVenster';
@@ -298,6 +299,15 @@ function plaatsMenu(knop) {
   l.title = 'Folds away when the pointer leaves it. Click its tab to open it; selecting a Seed43 item opens it too';
   if (!['right', 'left', 'dock-right', 'dock-left'].includes(plek())) l.dataset.uit = '1';
   m.appendChild(l);
+  // Names as notes in saved PDFs: other viewers pop the note up on a click.
+  const nl = document.createElement('label');
+  const nc = document.createElement('input');
+  nc.type = 'checkbox';
+  nc.checked = notitiesAan();
+  nc.addEventListener('change', () => { zetNotities(nc.checked); m.remove(); });
+  nl.append(nc, 'Names as notes in saved PDFs');
+  nl.title = 'On: saved and printed PDFs carry each element\'s and stamp\'s name (310UB40.4) as a note, which Acrobat, Bluebeam and browsers show when it is clicked. Off: the name is left out of saved and printed PDFs; it stays on the element in Open PDF Studio.';
+  m.appendChild(nl);
   if (lees(FOUT, '')) {
     const n = doc.createElement('div');
     n.style.cssText = 'padding:4px 10px;font-size:11px;opacity:.65;max-width:240px;';

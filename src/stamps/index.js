@@ -8,6 +8,7 @@
 // as ink only so white is see-through, kept behind every other markup, and
 // selected only by their title block so the drawing under them stays usable.
 
+import { metNotitie, zonderNotitieBijOpslaan } from '../notities.js';
 import { registreerEigenschappen, registreerStempelTab } from '../eigenschappen.js';
 import { formulier, kop as formKop, groep, veld as formVeld, tip } from '../formulier.js';
 import { laadFamilies, bewaarFamilies, standaardWaarden, AUTO, groepVan, STANDAARD } from './families.js';
@@ -81,7 +82,7 @@ function nieuweWaarden(api, familie) {
 
 function nieuwStempel(api, familie, page, x, y, extra = {}) {
   const ann = {
-    type: TYPE, page, x, y, opacity: 1, subject: `${familie.name}${isBlad(familie) ? '' : ' stamp'}`,
+    type: TYPE, page, x, y, opacity: 1, ...metNotitie(`${familie.name}${isBlad(familie) ? '' : ' stamp'}`),
     stamp: { family: kopie(familie), values: nieuweWaarden(api, familie), placed: new Date().toISOString() },
     ...extra,
   };
@@ -445,6 +446,7 @@ function markeringType(api) {
       return ann;
     },
     render(ctx, ann) {
+      zonderNotitieBijOpslaan(ctx, ann);
       teken(ctx, ann, context(api));
       // Sheets saved before width and height were kept: set them now, so the
       // host stops skipping them when zoomed in (see metMaat).
