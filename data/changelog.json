@@ -1,5 +1,14 @@
 [
   {
+    "version": "26.12.10",
+    "date": "2026-12-10",
+    "notes": {
+      "New": [
+        "Elements: a label's arrow now ends on the element itself (the web or flange of a UB, the edge of a plate, the circle of a hollow section, a fixing's lines) instead of the box around it"
+      ]
+    }
+  },
+  {
     "version": "26.12.9.4",
     "date": "2026-12-09",
     "notes": {
