@@ -595,10 +595,10 @@ export function labelPlek(ann) {
     if (!m) return null;
     const cx = ann.x + m.w / 2, cy = ann.y + m.h / 2;
     thuis = { x: cx, y: el.labelOm ? cy - m.h / 2 - 2 - LABEL_PT / 2 : cy + m.h / 2 + 2 + LABEL_PT / 2 };
-    // The arrow ends on the section's outline (its box), on the line to the text.
-    const vx = x() - cx, vy = y() - cy;
-    const f = Math.min(Math.abs(vx) > 1e-6 ? (m.w / 2) / Math.abs(vx) : Infinity, Math.abs(vy) > 1e-6 ? (m.h / 2) / Math.abs(vy) : Infinity, 1);
-    doel = { x: cx + vx * f, y: cy + vy * f };
+    // The arrow ends on the drawn section itself (flange, web, plate edge):
+    // where the line from the text to the middle first meets its outline, or
+    // else the nearest point of the outline.
+    doel = opOmtrek(vormSegmenten(el, cx, cy), x(), y(), cx, cy) || { x: cx, y: cy };
   }
   return { thuis, x: x(), y: y(), verplaatst: Math.hypot(dx, dy) > 1.5, doel };
 }
@@ -611,6 +611,53 @@ export function labelPlekken(ann) {
   const a = labelPlek({ ...ann, element: { ...zonder, labelOm: false } });
   const b = labelPlek({ ...ann, element: { ...zonder, labelOm: true } });
   return [a && { om: false, x: a.thuis.x, y: a.thuis.y }, b && { om: true, x: b.thuis.x, y: b.thuis.y }].filter(Boolean);
+}
+
+/** The drawn outline of a section on the page, as line pieces [x1, y1, x2, y2]. */
+function vormSegmenten(el, cx, cy) {
+  const v = sectieVorm(el.shape, el.item);
+  const k = el.ptsPerMm || 1, rot = el.rotation || 0;
+  const P = (p) => { const [x, y] = draai(p, rot); return [cx + x * k, cy + y * k]; };
+  const uit = [];
+  const lijn = (pts, dicht) => {
+    for (let i = 0; i + 1 < pts.length; i++) uit.push([...P(pts[i]), ...P(pts[i + 1])]);
+    if (dicht && pts.length > 2) uit.push([...P(pts[pts.length - 1]), ...P(pts[0])]);
+  };
+  for (const poly of v.polys || []) lijn(poly, true);
+  for (const pad of v.paden || []) lijn(pad, false);
+  for (const [a, b] of v.lijnen || []) lijn([a, b], false);
+  for (const c of v.circles || []) {
+    const n = 32, pts = [];
+    for (let i = 0; i < n; i++) pts.push([c.r * Math.cos((i / n) * 2 * Math.PI), c.r * Math.sin((i / n) * 2 * Math.PI)]);
+    lijn(pts, true);
+  }
+  return uit;
+}
+
+/**
+ * Where an arrow from (px, py) to the middle (cx, cy) first meets the outline;
+ * when the line meets nothing (a gap), the point of the outline nearest (px, py).
+ */
+function opOmtrek(segs, px, py, cx, cy) {
+  const dx = cx - px, dy = cy - py;
+  let best = null, bestT = Infinity;
+  for (const [x1, y1, x2, y2] of segs) {
+    const ex = x2 - x1, ey = y2 - y1;
+    const d = dx * ey - dy * ex;
+    if (Math.abs(d) < 1e-9) continue;
+    const t = ((x1 - px) * ey - (y1 - py) * ex) / d;
+    const u = ((x1 - px) * dy - (y1 - py) * dx) / d;
+    if (t >= 0 && t <= 1.0001 && u >= -1e-6 && u <= 1 + 1e-6 && t < bestT) { bestT = t; best = { x: px + dx * t, y: py + dy * t }; }
+  }
+  if (best) return best;
+  let dBest = Infinity;
+  for (const [x1, y1, x2, y2] of segs) {
+    const ex = x2 - x1, ey = y2 - y1, L2 = ex * ex + ey * ey || 1;
+    const t = Math.max(0, Math.min(1, ((px - x1) * ex + (py - y1) * ey) / L2));
+    const qx = x1 + ex * t, qy = y1 + ey * t, d = (qx - px) ** 2 + (qy - py) ** 2;
+    if (d < dBest) { dBest = d; best = { x: qx, y: qy }; }
+  }
+  return best;
 }
 
 /** A moved label: level text at its place, and an arrow from the text to the element. */
