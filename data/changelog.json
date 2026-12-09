@@ -1,5 +1,15 @@
 [
   {
+    "version": "26.12.9",
+    "date": "2026-12-09",
+    "notes": {
+      "New": [
+        "Elements: select an element and drag the dot on its label. Moved away, the label is drawn level with an arrow in the element's colour pointing at the element; dragged near its usual place or the other side (above a section, the other side of a member) it snaps there without an arrow. Put label back in Properties",
+        "Names as notes in saved PDFs (gear in the Seed43 drawer, on by default). Saved and printed PDFs carry each element's and stamp's name as a note, which Acrobat, Bluebeam and browsers show when it is clicked. Off: the name is left out of saved and printed PDFs only; it stays on the element in Open PDF Studio"
+      ]
+    }
+  },
+  {
     "version": "26.11.29",
     "date": "2026-11-29",
     "notes": {
