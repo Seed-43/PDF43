@@ -625,12 +625,21 @@ export function tekenLeider(ctx, lp, tekst, kleur) {
   else if (lp.x < lp.doel.x - 4) { ctx.textAlign = 'right'; start = { x: lp.x + 1.5, y: lp.y }; }
   else { ctx.textAlign = 'center'; start = { x: lp.x, y: lp.y + (lp.y < lp.doel.y ? LABEL_PT / 2 + 1 : -LABEL_PT / 2 - 1) }; }
   ctx.fillText(tekst, lp.x, lp.y);
-  const L = Math.hypot(lp.doel.x - start.x, lp.doel.y - start.y);
+  // A label beside the element gets a short flat line at the middle of the
+  // text (the shoulder); the arrow bends off its end to the element.
+  let knik = start;
+  if (ctx.textAlign !== 'center') {
+    const kant = Math.sign(lp.doel.x - start.x);
+    const schouder = Math.min(6, Math.abs(lp.doel.x - start.x) / 2);
+    knik = { x: start.x + kant * schouder, y: start.y };
+  }
+  const L = Math.hypot(lp.doel.x - knik.x, lp.doel.y - knik.y);
   if (L > 6) {
-    const ux = (lp.doel.x - start.x) / L, uy = (lp.doel.y - start.y) / L;
+    const ux = (lp.doel.x - knik.x) / L, uy = (lp.doel.y - knik.y) / L;
     const kop = 4.5, breed = 2;
     ctx.lineWidth = 0.6;
-    ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(lp.doel.x - ux * kop, lp.doel.y - uy * kop); ctx.stroke();
+    ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(knik.x, knik.y); ctx.lineTo(lp.doel.x - ux * kop, lp.doel.y - uy * kop); ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(lp.doel.x, lp.doel.y);
     ctx.lineTo(lp.doel.x - ux * kop - uy * breed, lp.doel.y - uy * kop + ux * breed);
