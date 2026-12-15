@@ -117,7 +117,7 @@ function sectieGegevens(el, shape, item) {
 import { laadBibliotheek, categorie, geladenBibliotheek, regioVan } from './store.js';
 import { laadCad, cadVan, cadView, armHoek } from './cad.js';
 import { leesRegios } from './window.js';
-import { BRACING_STANDAARD, BRACING_CODES, bracingLengte, bracingRaak } from './bracing.js';
+import { BRACING_STANDAARD, BRACING_CODES, BRACING_PATRONEN, bracingLengte, bracingRaak } from './bracing.js';
 import { sectieMaat, tekenSectie, boutMaat, tekenBoutGroep, boutGroep, boutZijaanzicht, boutOpties, tekenLid, lidBounds, lidGeometrie, labelPlek, labelPlekken, BEVESTIGINGEN, AANTAL_VORMEN, metAantal, labelNaam, UITLIJNING, sectieVorm } from './draw.js';
 import { SECTIE, BOUTEN, LID, ONZE, GREEP_NAAM, grepen, zoekSnap, haaks, haaksStap, lidPunten } from './snap.js';
 import { startOverlay, stopOverlay, meldStaat, ijk, naarPagina, zoomVan, teken, tekenSnap, tekenGrepen, tekenElastiek } from './overlay.js';
@@ -930,9 +930,25 @@ function bracingPaneel(el, ann, update, e, g) {
   veld(el, 'Length', lengte);
   groep(el, 'Tag');
   veld(el, 'Round down to', keuze([['0', '0.01 m'], ['1', '0.05 m']], it.round05 ? '1' : '0', (v) => zet((x) => { x.round05 = v === '1'; })));
-  veld(el, 'Layout', keuze([['0', 'TAG (2.81m)'], ['1', 'Tag above length']], it.above ? '1' : '0', (v) => zet((x) => { x.above = v === '1'; })));
+  veld(el, 'Layout', keuze([['0', `${it.tag || 'TAG'} (2.81m)`], ['1', 'Tag above length'], ['2', 'Tag only (no length)']], it.tagOnly ? '2' : it.above ? '1' : '0',
+    (v) => zet((x) => { x.tagOnly = v === '2'; x.above = v === '1'; })));
+  veld(el, 'Tag turned', keuze([['0', 'Normal'], ['1', 'Turned 180°']], it.turn ? '1' : '0', (v) => zet((x) => { x.turn = v === '1'; })));
   veld(el, 'Side', keuze([['0', 'Normal'], ['1', 'Flipped']], it.flip ? '1' : '0', (v) => zet((x) => { x.flip = v === '1'; })));
   veld(el, 'Both sides', keuze([['0', 'No'], ['1', 'Yes (line each side)']], it.both ? '1' : '0', (v) => zet((x) => { x.both = v === '1'; })));
+  groep(el, 'Line');
+  const kleurInv = document.createElement('input');
+  kleurInv.type = 'color';
+  kleurInv.value = /^#[0-9a-f]{6}$/i.test(it.colour || '') ? it.colour : '#2563eb';
+  kleurInv.style.cssText = 'width:48px;height:22px;padding:0;border:none;background:none;cursor:pointer;';
+  kleurInv.addEventListener('change', () => zet((x) => { x.colour = kleurInv.value; }));
+  const standaard = knopje('Standard', () => zet((x) => { x.colour = ''; }));
+  standaard.title = 'Back to the standard blue'; standaard.style.marginLeft = '6px';
+  const kleurRij = document.createElement('span');
+  kleurRij.style.cssText = 'display:inline-flex;align-items:center;';
+  kleurRij.append(kleurInv, standaard);
+  veld(el, 'Colour', kleurRij);
+  veld(el, 'Pattern', keuze(BRACING_PATRONEN, it.pattern || '', (v) => zet((x) => { x.pattern = v; })));
+  veld(el, 'Tag colour', keuze([['0', 'Black'], ['1', 'Same as line']], it.tagColour ? '1' : '0', (v) => zet((x) => { x.tagColour = v === '1'; })));
   groep(el, 'Placement');
   veld(el, 'Wall offset (paper mm)', getal(it.wallOffset, (n) => zet((x) => { x.wallOffset = n; }), 0.5));
   veld(el, 'Tag offset (paper mm)', getal(it.tagOffset, (n) => zet((x) => { x.tagOffset = n; }), 0.5));
@@ -1298,9 +1314,25 @@ function meervoudPaneel(api, anns, opnieuw) {
     veld(el, 'Tag', tag);
     const ja = (f) => (f ? '1' : '0');
     veld(el, 'Round down to', gedeeld(itemsBr.map((i) => ja(i.round05)), [['0', '0.01 m'], ['1', '0.05 m']], (v) => brPas((i) => { i.round05 = v === '1'; })));
-    veld(el, 'Layout', gedeeld(itemsBr.map((i) => ja(i.above)), [['0', 'TAG (2.81m)'], ['1', 'Tag above length']], (v) => brPas((i) => { i.above = v === '1'; })));
+    veld(el, 'Layout', gedeeld(itemsBr.map((i) => (i.tagOnly ? '2' : i.above ? '1' : '0')), [['0', 'TAG (2.81m)'], ['1', 'Tag above length'], ['2', 'Tag only (no length)']],
+      (v) => brPas((i) => { i.tagOnly = v === '2'; i.above = v === '1'; })));
+    veld(el, 'Tag turned', gedeeld(itemsBr.map((i) => ja(i.turn)), [['0', 'Normal'], ['1', 'Turned 180°']], (v) => brPas((i) => { i.turn = v === '1'; })));
     veld(el, 'Side', gedeeld(itemsBr.map((i) => ja(i.flip)), [['0', 'Normal'], ['1', 'Flipped']], (v) => brPas((i) => { i.flip = v === '1'; })));
     veld(el, 'Both sides', gedeeld(itemsBr.map((i) => ja(i.both)), [['0', 'No'], ['1', 'Yes (line each side)']], (v) => brPas((i) => { i.both = v === '1'; })));
+    const kl = itemsBr.map((i) => (/^#[0-9a-f]{6}$/i.test(i.colour || '') ? i.colour : ''));
+    const kleurInv = document.createElement('input');
+    kleurInv.type = 'color';
+    kleurInv.value = kl.every((v) => v === kl[0]) && kl[0] ? kl[0] : '#2563eb';
+    kleurInv.style.cssText = 'width:48px;height:22px;padding:0;border:none;background:none;cursor:pointer;';
+    kleurInv.addEventListener('change', () => brPas((i) => { i.colour = kleurInv.value; }));
+    const standaard = knopje('Standard', () => brPas((i) => { i.colour = ''; }));
+    standaard.title = 'Back to the standard blue'; standaard.style.marginLeft = '6px';
+    const kleurRij = document.createElement('span');
+    kleurRij.style.cssText = 'display:inline-flex;align-items:center;';
+    kleurRij.append(kleurInv, standaard);
+    veld(el, 'Colour', kleurRij);
+    veld(el, 'Pattern', gedeeld(itemsBr.map((i) => i.pattern || ''), BRACING_PATRONEN, (v) => brPas((i) => { i.pattern = v; })));
+    veld(el, 'Tag colour', gedeeld(itemsBr.map((i) => ja(i.tagColour)), [['0', 'Black'], ['1', 'Same as line']], (v) => brPas((i) => { i.tagColour = v === '1'; })));
     const getalGedeeld = (sleutel, stap, wijzig) => {
       const w = itemsBr.map((i) => i[sleutel] ?? 0);
       const inp = getal(w.every((v) => v === w[0]) ? w[0] : '', wijzig, stap);

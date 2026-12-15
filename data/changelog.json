@@ -1,5 +1,15 @@
 [
   {
+    "version": "26.12.16",
+    "date": "2026-12-15",
+    "notes": {
+      "New": [
+        "Bracing: Layout choice \"Tag only (no length)\", \"Tag turned\" (180°), Line colour, Pattern (dashed, solid, dotted, dash dot, long dash) and Tag colour",
+        "Bracing: select several bracing lines and change their tag, layout, colour, pattern and offsets all at once"
+      ]
+    }
+  },
+  {
     "version": "26.12.10",
     "date": "2026-12-10",
     "notes": {
