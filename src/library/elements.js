@@ -118,7 +118,7 @@ import { laadBibliotheek, categorie, geladenBibliotheek, regioVan } from './stor
 import { laadCad, cadVan, cadView, armHoek } from './cad.js';
 import { leesRegios } from './window.js';
 import { BRACING_STANDAARD, BRACING_CODES, BRACING_PATRONEN, bracingLengte, bracingRaak, bracingTagVanaf } from './bracing.js';
-import { sectieMaat, tekenSectie, boutMaat, tekenBoutGroep, boutGroep, boutZijaanzicht, boutOpties, tekenLid, lidBounds, lidGeometrie, labelPlek, labelPlekken, BEVESTIGINGEN, AANTAL_VORMEN, metAantal, labelNaam, UITLIJNING, sectieVorm } from './draw.js';
+import { sectieMaat, tekenSectie, boutMaat, tekenBoutGroep, boutGroep, boutZijaanzicht, boutOpties, tekenLid, lidBounds, lidGeometrie, labelPlek, labelPlekken, boutLabelTekst, BEVESTIGINGEN, AANTAL_VORMEN, metAantal, labelNaam, UITLIJNING, sectieVorm } from './draw.js';
 import { SECTIE, BOUTEN, LID, ONZE, GREEP_NAAM, grepen, zoekSnap, haaks, haaksStap, lidPunten } from './snap.js';
 import { startOverlay, stopOverlay, meldStaat, ijk, naarPagina, zoomVan, teken, tekenSnap, tekenGrepen, tekenElastiek } from './overlay.js';
 
@@ -846,6 +846,17 @@ function boutPaneel(api) {
     veld(el, 'Rotation °', hoekVeld(e.rotation || 0, (v) => wb((x) => { x.rotation = v; })));
     veld(el, 'Plate', keuze([['1', 'Show'], ['0', 'Hide']], e.plate === false ? '0' : '1', (v) => wb((x) => { x.plate = v === '1'; })));
     schaalVeld(el, ann, update, boutMaat);
+    veld(el, 'Label', keuze([['1', 'Show'], ['0', 'Hide']], e.label === false ? '0' : '1', (v) => wb((x) => { x.label = v === '1'; })));
+    if (e.labelDx || e.labelDy || e.labelOm) {
+      veld(el, 'Label place', knopje('Put label back', () => wb((x) => { delete x.labelDx; delete x.labelDy; delete x.labelOm; })));
+    }
+    const eigenTekst = document.createElement('input');
+    eigenTekst.type = 'text';
+    eigenTekst.value = e.labelTekst || '';
+    eigenTekst.placeholder = boutLabelTekst({ ...e, labelTekst: '' });
+    eigenTekst.title = 'Your own label text. Empty: the automatic label.';
+    eigenTekst.addEventListener('change', () => wb((x) => { const v = eigenTekst.value.trim(); if (v) x.labelTekst = v; else delete x.labelTekst; }));
+    veld(el, 'Label text', eigenTekst);
     toonStatus();
     el.appendChild(status);
     el.appendChild((() => { const t = tip('Drag the centre grip to move the group; it snaps to member ends, edges and corners. Enter places another with the same layout.'); t.appendChild(gidsLink('bout-sel')); return t; })());
@@ -1374,7 +1385,7 @@ function meervoudPaneel(api, anns, opnieuw) {
       [1, 2, 3, 4, 5, 6].map((n) => [String(n), n === 1 ? 'Single' : `${n} side by side (${n}/)`]),
       (v) => pas((x) => { metAantal(x, Number(v)); })));
   }
-  if (anns.every((a) => a.type !== BOUTEN && a.element.shape !== 'bracing')) {
+  if (anns.every((a) => a.element.shape !== 'bracing')) {
     const teksten = anns.map((a) => a.element.labelTekst || '');
     const eigen = document.createElement('input');
     eigen.type = 'text';

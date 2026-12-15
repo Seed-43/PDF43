@@ -416,9 +416,9 @@ function tekenBoutZijaanzicht(ctx, ann) {
   ctx.font = '7px Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  const naam = z.o.kind === 'rod' ? `M${z.d} threaded rod` : (el.bolt?.name || 'bolt');
-  ctx.fillText(`${z.rows * z.cols}-${naam} x ${z.L}`, cx, cy + h / 2 + 2);
-  if (fout) ctx.fillText(z.fouten.join(', '), cx, cy + h / 2 + 11);
+  tekenBoutLabel(ctx, ann, kleur, cx, cy, h);
+  ctx.textBaseline = 'top';
+  if (fout) ctx.fillText(z.fouten.join(', '), cx, cy + h / 2 + (el.label === false || el.labelOm ? 2 : 11));
   ctx.restore();
 }
 
@@ -504,8 +504,9 @@ export function tekenBoutGroep(ctx, ann) {
   ctx.font = '7px Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillText(`${g.rows * g.cols}-${opt.kind === 'rod' ? `M${ringMaat.d} threaded rod` : (el.bolt?.name || 'bolt')}`, cx, cy + h / 2 + 2);
-  if (fout) ctx.fillText(g.fouten.join(', '), cx, cy + h / 2 + 11);
+  tekenBoutLabel(ctx, ann, kleur, cx, cy, h);
+  ctx.textBaseline = 'top';
+  if (fout) ctx.fillText(g.fouten.join(', '), cx, cy + h / 2 + (el.label === false || el.labelOm ? 2 : 11));
   ctx.restore();
 }
 
@@ -590,6 +591,12 @@ export function labelPlek(ann) {
     const px = g.ax + g.ux * t, py = g.ay + g.uy * t;
     const hw = (g.p.breedte * g.k) / 2, zijde = Math.sign((x() - px) * g.nx + (y() - py) * g.ny) || 1;
     doel = { x: px + g.nx * hw * zijde, y: py + g.ny * hw * zijde };
+  } else if (ann.type === 'seed43BoltGroup') {
+    const m = boutMaat(el);
+    const cx = ann.x + m.w / 2, cy = ann.y + m.h / 2;
+    thuis = { x: cx, y: el.labelOm ? cy - m.h / 2 - 2 - LABEL_PT / 2 : cy + m.h / 2 + 2 + LABEL_PT / 2 };
+    // The arrow ends on the edge of the group, the point nearest the text.
+    doel = { x: Math.max(ann.x, Math.min(ann.x + m.w, x())), y: Math.max(ann.y, Math.min(ann.y + m.h, y())) };
   } else {
     const m = ann.type === 'seed43Section' ? sectieMaat(el) : null;
     if (!m) return null;
@@ -694,6 +701,31 @@ export function tekenLeider(ctx, lp, tekst, kleur) {
     ctx.closePath(); ctx.fill();
   }
   ctx.restore();
+}
+
+/** The label of a bolt group: its own text, or the count and bolt (and the length in elevation). */
+export function boutLabelTekst(el) {
+  if (el?.labelTekst) return el.labelTekst;
+  if (el?.view === 'elevation') {
+    const z = boutZijaanzicht(el);
+    return `${z.rows * z.cols}-${z.o.kind === 'rod' ? `M${z.d} threaded rod` : (el.bolt?.name || 'bolt')} x ${z.L}`;
+  }
+  const g = boutGroep(el), opt = boutOpties(el);
+  return `${g.rows * g.cols}-${opt.kind === 'rod' ? `M${boutAfmetingen(el).d} threaded rod` : (el.bolt?.name || 'bolt')}`;
+}
+
+/** Draws a bolt group's label: in its place, or level with an arrow when moved; nothing when hidden. */
+function tekenBoutLabel(ctx, ann, kleur, cx, cy, h) {
+  const el = ann.element;
+  if (el.label === false) return;
+  const tekst = boutLabelTekst(el);
+  const lp = labelPlek(ann);
+  if (lp?.verplaatst) { tekenLeider(ctx, lp, tekst, kleur); return; }
+  ctx.fillStyle = kleur;
+  ctx.font = '7px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = el.labelOm ? 'bottom' : 'top';
+  ctx.fillText(tekst, cx, el.labelOm ? cy - h / 2 - 2 : cy + h / 2 + 2);
 }
 
 export function labelNaam(el) {

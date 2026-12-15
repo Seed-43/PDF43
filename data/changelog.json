@@ -11,7 +11,8 @@
         "Bracing: Wrap after (characters) wraps a long tag onto several lines between words; a | in the tag always starts a new line",
         "Delete: Pick things to delete. Click text, an arrow, a drawn shape, a picture or logo, or a Seed43 element or markup on the sheet to pick it (click again to unpick), then delete the ones you picked for good. Or drag a box round anything, such as an arrow that touches other lines, to pick all that is inside it",
         "Move: move part of the sheet. Draw a box round lines, text or a title block with the vector snippet tool, press Move, then drag the copy to its new place. The old spot is cleared for good",
-        "Delete and Move: the cleared spot takes the colour of the sheet around it (pink room, yellow floor), not a white patch"
+        "Delete and Move: the cleared spot takes the colour of the sheet around it (pink room, yellow floor), not a white patch",
+        "Bolt groups: the label can be moved with its own grip (an arrow points back at the bolts), hidden, put back, and given your own text, like steel. Label text is now an option on every element (members, sections, bolts), including when several are selected"
       ]
     }
   },
