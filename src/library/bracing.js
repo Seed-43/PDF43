@@ -94,6 +94,22 @@ function tekstMidden(g) {
   return { x: g.ax + g.ux * vanaf + g.sx * af, y: g.ay + g.uy * vanaf + g.sy * af };
 }
 
+/** Where the tag sits: the point the tag grip is drawn at. */
+export function bracingTagPunt(ann) {
+  return tekstMidden(geometrie(ann));
+}
+
+/**
+ * The tag position (real mm from end A, 0 = middle) for a pointer at (x, y):
+ * the pointer's place along the line. Close to the middle it snaps to the middle.
+ */
+export function bracingTagVanaf(ann, x, y) {
+  const g = geometrie(ann);
+  const t = Math.min(Math.max((x - g.ax) * g.ux + (y - g.ay) * g.uy, 0), g.L);
+  if (Math.abs(t - g.L / 2) < 4) return 0;
+  return Math.max(10, Math.round(t / g.k / 10) * 10);   // 0 means the middle, so the end itself is 10 mm in
+}
+
 export function tekenBracing(ctx, ann) {
   if (!ann.element) return;
   const g = geometrie(ann);

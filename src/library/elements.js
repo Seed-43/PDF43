@@ -117,7 +117,7 @@ function sectieGegevens(el, shape, item) {
 import { laadBibliotheek, categorie, geladenBibliotheek, regioVan } from './store.js';
 import { laadCad, cadVan, cadView, armHoek } from './cad.js';
 import { leesRegios } from './window.js';
-import { BRACING_STANDAARD, BRACING_CODES, BRACING_PATRONEN, bracingLengte, bracingRaak } from './bracing.js';
+import { BRACING_STANDAARD, BRACING_CODES, BRACING_PATRONEN, bracingLengte, bracingRaak, bracingTagVanaf } from './bracing.js';
 import { sectieMaat, tekenSectie, boutMaat, tekenBoutGroep, boutGroep, boutZijaanzicht, boutOpties, tekenLid, lidBounds, lidGeometrie, labelPlek, labelPlekken, BEVESTIGINGEN, AANTAL_VORMEN, metAantal, labelNaam, UITLIJNING, sectieVorm } from './draw.js';
 import { SECTIE, BOUTEN, LID, ONZE, GREEP_NAAM, grepen, zoekSnap, haaks, haaksStap, lidPunten } from './snap.js';
 import { startOverlay, stopOverlay, meldStaat, ijk, naarPagina, zoomVan, teken, tekenSnap, tekenGrepen, tekenElastiek } from './overlay.js';
@@ -351,6 +351,12 @@ function greepWijziging(ann, soort, x, y) {
     if (!lp) return {};
     return { element: { ...ann.element, labelDx: Math.round((x - lp.thuis.x) * 100) / 100, labelDy: Math.round((y - lp.thuis.y) * 100) / 100 } };
   }
+  if (soort === 'tag' && ann.type === LID) {
+    // The bracing tag slides along its line.
+    const element = { ...ann.element, item: { ...ann.element.item, fromEnd: bracingTagVanaf(ann, x, y) } };
+    const b = lidBounds({ ...ann, element });
+    return { element, x: b.x, y: b.y, width: b.width, height: b.height };
+  }
   if (ann.type === LID) {
     const c = {};
     if (soort === 'A') Object.assign(c, { startX: x, startY: y });
@@ -368,7 +374,7 @@ function greepWijziging(ann, soort, x, y) {
 
 /** Where a dragged grip goes: snapped, or square to the fixed end with Ctrl / Shift. */
 function greepPunt(api, ann, soort, p) {
-  if (soort === 'label') return { x: p.x, y: p.y, snap: null };   // a label goes where it is put
+  if (soort === 'label' || soort === 'tag') return { x: p.x, y: p.y, snap: null };   // a label or tag goes where it is put
   const stap = haaksStap(laatste);
   if (stap && ann.type === LID && (soort === 'A' || soort === 'B')) {
     const vast = soort === 'A' ? { x: ann.endX, y: ann.endY } : { x: ann.startX, y: ann.startY };
@@ -952,11 +958,10 @@ function bracingPaneel(el, ann, update, e, g) {
   groep(el, 'Placement');
   veld(el, 'Wall offset (paper mm)', getal(it.wallOffset, (n) => zet((x) => { x.wallOffset = n; }), 0.5));
   veld(el, 'Tag offset (paper mm)', getal(it.tagOffset, (n) => zet((x) => { x.tagOffset = n; }), 0.5));
-  veld(el, 'Tag from end A (mm, 0 = middle)', getal(it.fromEnd, (n) => zet((x) => { x.fromEnd = Math.max(0, n); }), 50));
   const huidig = Math.round(PT_PER_PAPER_MM / (e.ptsPerMm || 1));
   groep(el, 'Scale');
   veld(el, 'Scale 1:', getal(huidig, (n) => { if (n > 0) { const x = kopie(ann.element); x.ptsPerMm = PT_PER_PAPER_MM / n; x.scaleText = `1:${n}`; update('element', x); } }));
-  el.appendChild((() => { const t = tip('Drag end A or B to change the braced length (Shift keeps it square, Tab turns it); Space flips it to the other side. New bracing lines take the last tag and settings; Enter places another.'); t.appendChild(gidsLink('bracing-sel')); return t; })());
+  el.appendChild((() => { const t = tip('Drag end A or B to change the braced length (Shift keeps it square, Tab turns it); drag the round grip by the tag to slide it along the line; Space flips it to the other side. New bracing lines take the last tag and settings; Enter places another.'); t.appendChild(gidsLink('bracing-sel')); return t; })());
 }
 
 /** Arm the bracing line tool: click A, then B along the braced wall. */
@@ -1341,7 +1346,6 @@ function meervoudPaneel(api, anns, opnieuw) {
     };
     veld(el, 'Wall offset (paper mm)', getalGedeeld('wallOffset', 0.5, (n) => brPas((i) => { i.wallOffset = n; })));
     veld(el, 'Tag offset (paper mm)', getalGedeeld('tagOffset', 0.5, (n) => brPas((i) => { i.tagOffset = n; })));
-    veld(el, 'Tag from end A (mm, 0 = middle)', getalGedeeld('fromEnd', 50, (n) => brPas((i) => { i.fromEnd = Math.max(0, n); })));
   }
 
   const vlak = anns.every((a) => a.type === SECTIE || a.type === BOUTEN);

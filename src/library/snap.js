@@ -4,13 +4,14 @@
 // vertical; both together also allow 45 degrees.
 
 import { sectieMaat, boutMaat, sectieVorm, lidGeometrie, labelPlek } from './draw.js';
+import { bracingTagPunt } from './bracing.js';
 
 export const SECTIE = 'seed43Section';
 export const BOUTEN = 'seed43BoltGroup';
 export const LID = 'seed43Member';
 export const ONZE = [SECTIE, BOUTEN, LID];
 
-export const GREEP_NAAM = { A: 'End A', B: 'End B', mid: 'Midpoint', centre: 'Centre', line: 'On centre line', kant: 'Midpoint of side', hoek: 'Corner', rand: 'Edge', label: 'Label' };
+export const GREEP_NAAM = { A: 'End A', B: 'End B', mid: 'Midpoint', centre: 'Centre', line: 'On centre line', kant: 'Midpoint of side', hoek: 'Corner', rand: 'Edge', label: 'Label', tag: 'Tag' };
 
 /** Centre of a section or bolt group (x, y is the top-left of its bounds). */
 export function midden(ann) {
@@ -24,6 +25,16 @@ export function grepen(ann) {
   // The label's own grip: drag it away and an arrow points back at the element.
   const lp = labelPlek(ann);
   const label = lp ? [{ x: lp.x, y: lp.y, soort: 'label', id: ann.id }] : [];
+  if (ann.type === LID && ann.element.shape === 'bracing') {
+    // The tag slides along the line by its own grip.
+    const t = bracingTagPunt(ann);
+    return [
+      { x: ann.startX, y: ann.startY, soort: 'A', id: ann.id },
+      { x: (ann.startX + ann.endX) / 2, y: (ann.startY + ann.endY) / 2, soort: 'mid', id: ann.id },
+      { x: ann.endX, y: ann.endY, soort: 'B', id: ann.id },
+      { x: t.x, y: t.y, soort: 'tag', id: ann.id },
+    ];
+  }
   if (ann.type === LID) {
     return [...label,
       { x: ann.startX, y: ann.startY, soort: 'A', id: ann.id },
