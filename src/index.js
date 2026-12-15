@@ -18,8 +18,7 @@ import { startStamps, bladVenster } from './stamps/index.js';
 import { startElementen, stopElementen, plaatsBracing } from './library/elements.js';
 import { openBibliotheek } from './library/window.js';
 import { openAbout, VERSIE } from './about.js';
-import { openVerplaats, sluitVerplaats } from './verplaats.js';
-import { openWissen, sluitWissen, stopGebieden, stopKiezen } from './wissen.js';
+import { startWissen, stopWissen } from './wissen.js';
 import { autoLink, samenvatting } from './links/index.js';
 import * as E from './edit/index.js';
 import * as melding from './links/melding.js';
@@ -36,7 +35,6 @@ const ICOON_EIGENSCHAPPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="curren
 const ICOON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="m13 7 4 4"/><path d="M15 20h5"/></svg>';
 const ICOON_LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="7" r="3.5"/><path d="M3 7h7"/><circle cx="17.5" cy="17" r="3.5"/><path d="M14 17h7"/><path d="M9 10.5l5.5 3"/><path d="M12.5 14l2 -0.5 -0.6 -2"/></svg>';
 const ICOON_BLAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 15h9"/><path d="M12 15v4"/><path d="M16 15v4"/><path d="M12 17h9"/></svg>';
-const ICOON_VERPLAATS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M3 12h18"/><path d="M9 6l3-3 3 3"/><path d="M9 18l3 3 3-3"/><path d="M6 9l-3 3 3 3"/><path d="M18 9l3 3-3 3"/></svg>';
 const ICOON_WISSEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
 const ICOON_ABOUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></svg>';
 
@@ -287,12 +285,8 @@ function bouwTab(api, aan) {
         onRun: () => bladVenster(api).catch((e) => alert(e.message || e)),
       }, {
         type: 'action', id: 'delete', label: { en: 'Delete', nl: 'Wissen' }, icon: ICOON_WISSEN, size: 'large',
-        title: { en: 'Delete for good: draw areas over the sheet (title block, key) to remove what is on the page, or pick items by kind. Not hidden or covered. One undo step.', nl: 'Volledig wissen: gebieden of items.' },
-        onRun: () => openWissen(api),
-      }, {
-        type: 'action', id: 'move', label: { en: 'Move', nl: 'Verplaatsen' }, icon: ICOON_VERPLAATS, size: 'large',
-        title: { en: 'Move part of the sheet: draw a box round lines, text or a title block, and drag them as one piece to a new place. The old spot is cleared for good.', nl: 'Deel van het blad verplaatsen.' },
-        onRun: () => openVerplaats(api),
+        title: { en: 'Delete for good: draw boxes over the sheet (a title block, a key, an arrow) to remove what is part of the PDF. Keep markups leaves every markup and Seed43 element alone. Not hidden or covered. One undo step.', nl: 'Volledig wissen: teken vakken over het blad.' },
+        onRun: () => startWissen(api),
       }, {
         type: 'action', id: 'tips', label: { en: 'Tips', nl: 'Tips' }, icon: ICOON_TIPS, size: 'large',
         title: { en: 'Show or hide the Seed43 tips: the animated guides when placing or selecting, and the properties card. On again brings back the ones you ticked off.', nl: 'Seed43-tips tonen of verbergen.' },
@@ -324,10 +318,7 @@ function bouwTab(api, aan) {
 }
 
 export async function deactivate(api) {
-  sluitWissen();
-  stopGebieden(api);
-  stopKiezen();
-  sluitVerplaats(api);
+  stopWissen(api);
   try { E.stopEdit(); } catch {}
   try { api?.unregisterCommand?.('edit_pdf_test'); } catch {}
   stopKoppeling();

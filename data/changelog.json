@@ -4,6 +4,7 @@
     "date": "2026-12-16",
     "notes": {
       "New": [
+        "Delete (Seed43 tab, next to Sheet): click it, then draw boxes over what is part of the sheet (a title block, a key, an arrow). Everything inside is removed from the PDF for good, not hidden or covered, and the cleared spot takes the sheet's own colour. Keep markups (on by default) leaves every markup, note and Seed43 element alone, even where a box crosses it; off, markups under a box go too. One undo step",
         "Bracing: select several bracing lines and change their tag, layout, colour, pattern and offsets all at once",
         "Bracing: a round grip by the tag slides it along the line (snaps back to the middle near it); the \"Tag from end A\" box is gone",
         "Bracing: Wrap after (characters) wraps a long tag onto several lines between words; a | in the tag always starts a new line",
