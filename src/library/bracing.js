@@ -11,13 +11,22 @@
 //   round05      round the length down to 0.05 m, else 0.01 m (Round Length 0.05)
 //   fromEnd      tag position from end A in real mm, 0 = centred
 //                (Adjust Tag Offset from One End)
+//   tagOnly      tag text only, no length (15 December 2026)
+//   turn         tag turned 180° about its middle
+//   colour       line colour (#rrggbb), empty = standard blue
+//   pattern      '' (standard), dashed, solid, dotted, dashdot, long
+//   tagColour    tag text in the line colour too
 
 const PT_PER_PAPER_MM = 72 / 25.4;
 const LIJN = '#2563eb';
 const TEKST = '#111111';
 const TEKST_PT = 7;
 
-export const BRACING_STANDAARD = { tag: 'JHD', wallOffset: 1, tagOffset: 1, both: false, flip: false, above: false, round05: false, fromEnd: 0 };
+export const BRACING_STANDAARD = { tag: 'JHD', wallOffset: 1, tagOffset: 1, both: false, flip: false, above: false, round05: false, fromEnd: 0, tagOnly: false, turn: false, colour: '', pattern: '', tagColour: false };
+
+/** Line patterns offered in Properties (dash lengths in pt). */
+export const BRACING_PATRONEN = [['', 'Standard'], ['dashed', 'Dashed'], ['solid', 'Solid'], ['dotted', 'Dotted'], ['dashdot', 'Dash dot'], ['long', 'Long dash']];
+const STREEP = { dashed: [4, 2.5], solid: [], dotted: [0.9, 1.8], dashdot: [6, 2, 1, 2], long: [9, 3] };
 
 /** Common NZ bracing element codes offered in the tag list (free text is fine too). */
 export const BRACING_CODES = ['JHD', 'GS1-N', 'GS2-N', 'GSP-H', 'GS1-H', 'GS2-H', 'BL1-H', 'BLG-H', 'BLP-H', 'EP1', 'EPB',
@@ -48,7 +57,7 @@ function geometrie(ann) {
   const sx = uy * f, sy = -ux * f;
   const wo = num(it.wallOffset, 1) * PT_PER_PAPER_MM;
   const to = num(it.tagOffset, 1) * PT_PER_PAPER_MM;
-  const regels = it.above ? 2 : 1;
+  const regels = it.above && !it.tagOnly ? 2 : 1;
   const tekstHoogte = regels * TEKST_PT * 1.15;
   return { el, it, k, ax, ay, bx, by, L, ux, uy, sx, sy, wo, to, tekstHoogte };
 }
@@ -73,6 +82,7 @@ export function bracingBounds(ann) {
 function labelTekst(g) {
   const lengte = bracingLengte(g.L / g.k, g.it.round05).tekst;
   const tag = String(g.it.tag || '').trim();
+  if (g.it.tagOnly) return [tag || 'Bracing'];
   if (g.it.above) return [tag, `(${lengte})`];
   return [tag ? `${tag} (${lengte})` : `(${lengte})`];
 }
@@ -86,8 +96,9 @@ function tekstMidden(g) {
 export function tekenBracing(ctx, ann) {
   if (!ann.element) return;
   const g = geometrie(ann);
+  const kleur = /^#[0-9a-f]{6}$/i.test(g.it.colour || '') ? g.it.colour : LIJN;
   ctx.save();
-  ctx.strokeStyle = LIJN;
+  ctx.strokeStyle = kleur;
   ctx.lineWidth = 0.9;
   ctx.setLineDash([4, 2.5]);
   const lijn = (o) => {
@@ -98,14 +109,19 @@ export function tekenBracing(ctx, ann) {
   };
   const staaf = isStaafBracing(g.it.tag);
   if (staaf) { ctx.setLineDash([]); ctx.lineWidth = 1.3; }
+  if (STREEP[g.it.pattern]) {
+    ctx.setLineDash(STREEP[g.it.pattern]);
+    ctx.lineCap = g.it.pattern === 'dotted' ? 'round' : 'butt';
+  }
   lijn(g.wo);
   if (g.it.both) lijn(-g.wo);
   ctx.setLineDash([]);
+  ctx.lineCap = 'butt';
   if (staaf) {
     // End connector: a small filled plate at each end, across the line.
     const ux = g.bx - g.ax, uy = g.by - g.ay, l = Math.hypot(ux, uy) || 1;
     const ex = ux / l, ey = uy / l, px = -ey, py = ex, a = 3.2, b = 2.2;
-    ctx.fillStyle = LIJN;
+    ctx.fillStyle = kleur;
     for (const o of g.it.both ? [g.wo, -g.wo] : [g.wo]) {
       for (const [x, y, r] of [[g.ax, g.ay, 1], [g.bx, g.by, -1]]) {
         const cx = x + g.sx * o, cy = y + g.sy * o;
@@ -123,13 +139,14 @@ export function tekenBracing(ctx, ann) {
     // Readable: never upside down; the text sits on the far side of the line.
     let hoek = Math.atan2(g.uy, g.ux);
     if (hoek > Math.PI / 2 + 1e-6 || hoek < -Math.PI / 2 - 1e-6) hoek += Math.PI;
+    if (g.it.turn) hoek += Math.PI;
     const m = tekstMidden(g);
     const omlaagX = -Math.sin(hoek), omlaagY = Math.cos(hoek);
     const naarOnder = g.sx * omlaagX + g.sy * omlaagY > 0;
     const regels = labelTekst(g);
     ctx.translate(m.x, m.y);
     ctx.rotate(hoek);
-    ctx.fillStyle = TEKST;
+    ctx.fillStyle = g.it.tagColour ? kleur : TEKST;
     ctx.font = `${TEKST_PT}px Arial, sans-serif`;
     ctx.textAlign = 'center';
     const r = TEKST_PT * 1.15;

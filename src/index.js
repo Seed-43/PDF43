@@ -19,6 +19,7 @@ import { startElementen, stopElementen, plaatsBracing } from './library/elements
 import { openBibliotheek } from './library/window.js';
 import { openAbout, VERSIE } from './about.js';
 import { autoLink, samenvatting } from './links/index.js';
+import * as E from './edit/index.js';
 import * as melding from './links/melding.js';
 import { tipsAan, wisselTips } from './library/gids.js';
 const ICOON_TIPS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z"/></svg>';
@@ -30,6 +31,9 @@ import { startKoppeling, stopKoppeling, koppelGroepen, collabVervanger } from '.
 const OPSLAG = 'seed43.tools';
 const ZICHTBAAR = 'seed43.ribbon';
 const ICOON_EIGENSCHAPPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M14 4v16"/><path d="M16.5 8h2"/><path d="M16.5 11h2"/><path d="M16.5 14h2"/></svg>';
+const ICOON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="m13 7 4 4"/><path d="M15 20h5"/></svg>';
+const ICOON_DELETE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14"/><path d="M9 7V4h6v3"/><path d="M7 7l1 13h8l1-13"/><path d="M10 11v6M14 11v6"/></svg>';
+const ICOON_MOVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>';
 const ICOON_LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="7" r="3.5"/><path d="M3 7h7"/><circle cx="17.5" cy="17" r="3.5"/><path d="M14 17h7"/><path d="M9 10.5l5.5 3"/><path d="M12.5 14l2 -0.5 -0.6 -2"/></svg>';
 const ICOON_BLAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 15h9"/><path d="M12 15v4"/><path d="M16 15v4"/><path d="M12 17h9"/></svg>';
 const ICOON_ABOUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></svg>';
@@ -92,6 +96,8 @@ const tools = () => (WEB ? TOOLS.filter((t) => t.id !== 'ocr') : TOOLS);
 
 export async function activate(api) {
   hertekenOveral(api);   // changes show at once in continuous view too
+  E.zetMelder(() => werkEditBij(api));
+  registreerEditProef(api);
   if (WEB) {
     webStandaard();
     try { startWeb(api); } catch (e) { console.warn('[seed43] web:', e); }
@@ -127,6 +133,46 @@ export async function activate(api) {
   bouwTab(api, aan);
 }
 
+// ── Edit PDF: select, delete and move the lines and text of the sheet ─────
+
+function editItems(api) {
+  const kan = E.kan(api), aan = E.isAan(), n = E.aantal();
+  const nodig = kan ? null : 'Needs a newer Open PDF Studio (with page objects for plug-ins)';
+  return [
+    { type: 'action', id: 'edit-pdf', label: { en: 'Edit', nl: 'Bewerken' }, icon: ICOON_EDIT, size: 'large', active: aan, disabled: !!nodig,
+      title: nodig || 'Edit the sheet like a drawing: click a line or text to select it, drag a box, Shift adds, Ctrl toggles, Alt takes one piece. Esc leaves.',
+      onRun: () => { if (E.kan(api)) { E.wisselEdit(api); werkEditBij(api); } } },
+    { type: 'action', id: 'edit-delete', label: { en: 'Delete', nl: 'Verwijderen' }, icon: ICOON_DELETE, size: 'large', disabled: !!nodig || !aan || !n,
+      title: nodig || (!aan ? 'Turn on Edit and select something first' : 'Delete the selection from the PDF itself (Delete key). Ctrl+Z undoes it.'),
+      onRun: () => E.verwijder() },
+    { type: 'action', id: 'edit-move', label: { en: 'Move', nl: 'Verplaatsen' }, icon: ICOON_MOVE, size: 'large', active: E.isVerplaatsen(), disabled: !!nodig || !aan,
+      title: nodig || (!aan ? 'Turn on Edit and select something first' : 'Drag the selection to a new place (Shift keeps it straight). Arrows nudge 1 pt, Shift+arrows 10 pt.'),
+      onRun: () => { E.zetVerplaatsen(); werkEditBij(api); } },
+  ];
+}
+
+function werkEditBij(api) {
+  for (const it of editItems(api)) { try { tab?.update(it.id, { active: it.active, disabled: it.disabled, title: it.title }); } catch {} }
+}
+
+// For testing Edit PDF without a mouse (the app's MCP server).
+function registreerEditProef(api) {
+  if (typeof api.registerCommand !== 'function') return;
+  try { api.unregisterCommand?.('edit_pdf_test'); } catch {}
+  try {
+    api.registerCommand({
+      name: 'edit_pdf_test', title: 'Edit PDF: select and delete or move (test)',
+      description: 'Select objects of a page by a box [x0,y0,x1,y1] (page points, top-left; x1 < x0 selects what the box touches) or a point, then delete or move them.',
+      effect: 'mutate', timeoutMs: 60000,
+      inputSchema: { type: 'object', additionalProperties: false, required: ['page'], properties: {
+        page: { type: 'integer' }, box: { type: 'array', items: { type: 'number' } }, point: { type: 'array', items: { type: 'number' } },
+        alt: { type: 'boolean' }, action: { type: 'string', enum: ['select', 'delete', 'move'] }, dx: { type: 'number' }, dy: { type: 'number' } } },
+      outputSchema: { type: 'object', properties: { ok: { type: 'boolean' }, selected: { type: 'array' }, message: { type: 'string' }, error: { type: 'string' } } },
+      handler: async (args) => { const r = await E.proef(api, args); werkEditBij(api); return r; },
+    });
+  } catch (e) { console.warn('[seed43] edit test command:', e); }
+}
+
 // ── Ribbon: which tools show (chosen in About) ───────────────────────────
 
 const ABOUT_TOOLS = [
@@ -135,6 +181,7 @@ const ABOUT_TOOLS = [
   { id: 'collab', label: 'Collab', beschrijving: 'Share a PDF by key and mark it up together (in the Seed43 drawer)', icon: ICOON_COLLAB },
   { id: 'library', label: 'Element Library', beschrijving: 'Steel, timber, fixings and bolts placed to scale', icon: ICOON_BIBLIOTHEEK },
   { id: 'autolink', label: 'Auto Link', beschrijving: 'Links section and detail bubbles to each other, both ways', icon: ICOON_LINK },
+  { id: 'editpdf', label: 'Edit PDF', beschrijving: 'Select, delete and move the lines and text of the sheet itself', icon: ICOON_EDIT },
   { id: 'bracing', label: 'Bracing', beschrijving: 'Bracing legend lines with type and length in metres', icon: ICOON_BRACING },
 ];
 
@@ -189,6 +236,11 @@ function bouwTab(api, aan) {
         ],
       },
       {
+        id: 'editpdf',
+        label: { en: 'Edit PDF', nl: 'PDF bewerken' },
+        items: editItems(api),
+      },
+      {
         id: 'library',
         label: { en: 'Elements', nl: 'Elementen' },
         items: [
@@ -206,7 +258,7 @@ function bouwTab(api, aan) {
       },
   ];
   // Hide the tools switched off in About; a group with nothing left goes.
-  const welk = { 'tool-ocr': 'ocr', 'element-library': 'library', 'bracing-line': 'bracing', 'auto-link': 'autolink' };
+  const welk = { 'tool-ocr': 'ocr', 'element-library': 'library', 'bracing-line': 'bracing', 'auto-link': 'autolink', 'edit-pdf': 'editpdf', 'edit-delete': 'editpdf', 'edit-move': 'editpdf' };
   // Smart Stamps and Collab switch their tab in the Seed43 drawer on or off,
   // like Paddle OCR: on (lit) shows the tab and opens the drawer on it.
   const ladeKnop = (id, tabId, label, icon, title) => ({
@@ -268,6 +320,8 @@ function bouwTab(api, aan) {
 }
 
 export async function deactivate(api) {
+  try { E.stopEdit(); } catch {}
+  try { api?.unregisterCommand?.('edit_pdf_test'); } catch {}
   stopKoppeling();
   tab = null;
   verwijderLade();

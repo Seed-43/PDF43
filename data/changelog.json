@@ -1,5 +1,17 @@
 [
   {
+    "version": "26.12.15",
+    "date": "2026-12-15",
+    "notes": {
+      "New": [
+        "Edit PDF (Seed43 tab): edit the sheet itself at the line level. Edit turns it on: hover shows a line or text, a click selects it, Shift adds, Ctrl toggles, a box selects several (left to right: what is inside, right to left: what it touches) and Alt+click takes one piece of a line. Delete takes the selection out of the PDF (Delete key); Move drags it to a new place (Shift keeps it straight, arrow keys nudge 1 pt, Shift+arrows 10 pt). Each change is one undo step. Needs an Open PDF Studio with page objects for plug-ins; until then the buttons are greyed out",
+        "Bracing: new Layout choice \"Tag only (no length)\"",
+        "Bracing: \"Tag turned\" turns the tag 180°",
+        "Bracing: Line colour, Pattern (dashed, solid, dotted, dash dot, long dash) and Tag colour (black or the same as the line)"
+      ]
+    }
+  },
+  {
     "version": "26.12.10",
     "date": "2026-12-10",
     "notes": {
