@@ -341,13 +341,13 @@ export function zetVerplaatsen(aan) {
 
 // ── The bar ────────────────────────────────────────────────────────────────
 
-function maakBalk(sluit) {
+function maakBalk(sluit, boven) {
   const b = document.createElement('div');
   b.setAttribute('data-seed43', 'edit-bar');
-  b.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483001;background:#fff;color:#222;border:1px solid #c8ccd1;'
-    + 'box-shadow:0 2px 8px rgba(0,0,0,.18);padding:6px 10px;font:12px system-ui,sans-serif;display:flex;gap:10px;align-items:center;max-width:80vw;';
+  b.style.cssText = `position:fixed;left:50%;top:${Math.round(boven) + 12}px;transform:translateX(-50%);z-index:2147483001;background:#fff;color:#222;border:1px solid #c8ccd1;`
+    + 'border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:6px 8px 6px 14px;font:12px system-ui,sans-serif;display:flex;gap:10px;align-items:center;max-width:80vw;';
   const tekst = document.createElement('span');
-  const knop = (t, fn, titel) => { const k = document.createElement('button'); k.textContent = t; k.title = titel || ''; k.style.cssText = 'font:inherit;padding:3px 9px;border:1px solid #c8ccd1;background:#f5f5f5;cursor:pointer;'; k.addEventListener('click', fn); return k; };
+  const knop = (t, fn, titel) => { const k = document.createElement('button'); k.textContent = t; k.title = titel || ''; k.style.cssText = 'font:inherit;padding:3px 10px;border:1px solid #c8ccd1;border-radius:7px;background:#f5f5f5;cursor:pointer;'; k.addEventListener('click', fn); return k; };
   const del = knop('Delete', () => verwijder(), 'Delete the selection from the PDF (Delete key)');
   const mv = knop('Move', () => zetVerplaatsen(), 'Drag the selection to a new place (M)');
   const x = knop('Close', sluit, 'Leave Edit PDF (Esc)');
@@ -388,7 +388,7 @@ export function wisselEdit(a) {
   if (boven > 0) laag.style.top = `${boven}px`;
   document.body.appendChild(laag);
   actief = { doek, laag, page: api.getCurrentPage?.() || 1, objecten: [], revisie: null, keuze: new Map(), hover: null, sleep: null, leesNr: 0, bezig: false, verplaatsModus: false };
-  actief.balk = maakBalk(() => { stopEdit(); melder(); });
+  actief.balk = maakBalk(() => { stopEdit(); melder(); }, boven);
   maatDoek();
 
   laag.addEventListener('pointerdown', async (e) => {
