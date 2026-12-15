@@ -1,5 +1,14 @@
 [
   {
+    "version": "26.12.18",
+    "date": "2026-12-16",
+    "notes": {
+      "New": [
+        "Delete area: Grow edges (pt, 2 by default) makes each box a little bigger on every side before deleting, so a line that runs along the edge of your box goes too instead of leaving a thin outline. 0 = exactly the box you drew"
+      ]
+    }
+  },
+  {
     "version": "26.12.17",
     "date": "2026-12-16",
     "notes": {

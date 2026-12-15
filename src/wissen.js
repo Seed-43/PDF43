@@ -15,6 +15,7 @@ import { ringKleur, annotatieDoos } from './wissen-kies.js';
 const BALK = 'seed43-wissen-balk';
 let balk = null;
 let behoud = true;          // Keep markups, remembered for the session
+let rand = 2;               // Grow each area by this many points, so a line on the edge goes too
 
 const merken = (api) => { try { return (api.getAnnotations?.() || []).filter((a) => a.type === 'redaction'); } catch { return []; } };
 
@@ -138,7 +139,15 @@ export function startWissen(api, { klaar } = {}) {
   const stijl = 'font:inherit;padding:4px 14px;border-radius:5px;cursor:pointer;';
   wis.style.cssText = `${stijl}border:1px solid #dc2626;background:#dc2626;color:#fff;`;
   stop.style.cssText = `${stijl}border:1px solid var(--theme-border,#666);background:transparent;color:inherit;`;
-  el.append(tekst, label, wis, stop);
+  const randLabel = document.createElement('label');
+  randLabel.style.cssText = 'display:inline-flex;align-items:center;gap:5px;white-space:nowrap;';
+  randLabel.title = 'Each area is made this many points bigger on every side before deleting, so a line that runs along its edge goes too. 0 = exactly the area you drew.';
+  const randInv = document.createElement('input');
+  randInv.type = 'number'; randInv.min = '0'; randInv.max = '20'; randInv.step = '0.5'; randInv.value = String(rand);
+  randInv.style.cssText = 'width:52px;font:inherit;';
+  randInv.addEventListener('change', () => { const v = Number(randInv.value); rand = Number.isFinite(v) ? Math.max(0, Math.min(20, v)) : 2; randInv.value = String(rand); });
+  randLabel.append('Grow edges', randInv, 'pt');
+  el.append(tekst, label, randLabel, wis, stop);
   for (const e of ['pointerdown', 'mousedown', 'click', 'keydown']) el.addEventListener(e, (ev) => ev.stopPropagation());
   document.body.appendChild(el);
 
@@ -160,7 +169,11 @@ export function startWissen(api, { klaar } = {}) {
   wis.addEventListener('click', async () => {
     const hier = nieuw().filter((a) => a.page === huidig());
     if (!hier.length) return;
-    const dozen = hier.map((a) => ({ x: a.x, y: a.y, width: a.width, height: a.height }));
+    // A line along the edge of a box is only half under it: grow the boxes a little.
+    const dozen = hier.map((a) => ({ x: a.x - rand, y: a.y - rand, width: a.width + 2 * rand, height: a.height + 2 * rand }));
+    if (rand > 0) {
+      try { api.applyAnnotationBatch(hier.map((a, i) => ({ op: 'update', id: a.id, changes: dozen[i] }))); api.redrawAnnotations?.(); } catch (e) { console.warn('[seed43] grow areas:', e); }
+    }
     // The sheet's own colour, so it looks blank there, as if it was never drawn.
     try {
       const kleuren = await Promise.all(dozen.map((d) => achtergrond(api, huidig(), d)));
