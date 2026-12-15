@@ -9,7 +9,7 @@
         "Delete (ribbon, next to Sheet): remove things from the PDF for good, as if they were never there. Draw boxes over what is part of the sheet (a title block, a plan key) and everything inside is removed from the page itself, or choose the selection, this page or every page, and which kinds: drawing sheets and memos, smart stamps, Seed43 elements, notes, links, other markups. Nothing is hidden or covered, so they are not in the saved PDF. One undo step",
         "Bracing: a round grip by the tag slides it along the line (snaps back to the middle near it); the \"Tag from end A\" box is gone",
         "Bracing: Wrap after (characters) wraps a long tag onto several lines between words; a | in the tag always starts a new line",
-        "Delete: Pick text and arrows. Click a line of text or an arrow on the sheet to pick it (click again to unpick), then delete the ones you picked for good. An arrow is found as the lines joined together; part of a bigger drawing is refused, use a box for that"
+        "Delete: Pick things to delete. Click text, an arrow, a drawn shape, a picture or logo, or a Seed43 element or markup on the sheet to pick it (click again to unpick), then delete the ones you picked for good. Part of a bigger drawing is refused, use a box for that"
       ]
     }
   },

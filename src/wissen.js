@@ -11,7 +11,7 @@
 // page). Nothing is hidden or covered: the annotations are deleted, so they
 // are not in the saved PDF either (name notes, links and all). One undo step.
 
-import { tekstOp, vormOp, ruimer } from './wissen-kies.js';
+import { tekstOp, vormOp, ruimer, annotatieOp, vlekOp } from './wissen-kies.js';
 import { naarPagina, teken } from './library/overlay.js';
 
 const SEED43_ELEMENTEN = ['seed43Section', 'seed43BoltGroup', 'seed43Member'];
@@ -100,9 +100,9 @@ export function openWissen(api) {
   laag.id = ID;
   laag.innerHTML = `<div class="kaart" role="dialog" aria-modal="true"><h3>Delete</h3>
     <p class="uitleg">Removes the items from the PDF completely, as if they were never there: nothing is hidden or covered, and they are not in the saved file. One undo step.</p>
-    <h4>Text and arrows of the sheet</h4>
-    <p class="uitleg">Click a line of text or an arrow on the page to pick it, then delete the ones you picked.</p>
-    <button class="kiezen">Pick text and arrows...</button>
+    <h4>Pick on the sheet</h4>
+    <p class="uitleg">Click text, an arrow, a shape, a picture or a markup to pick it, then delete the ones you picked.</p>
+    <button class="kiezen">Pick things to delete...</button>
     <h4>Areas of the sheet</h4>
     <p class="uitleg">Draw boxes over what is part of the sheet, such as a title block or a key. Everything inside is removed from the page.</p>
     <button class="gebieden">Draw areas to delete...</button>
@@ -265,7 +265,7 @@ export function stopKiezen() {
   try { teken(null); } catch {}
 }
 
-export function startKiezen(api) {
+export function startKiezen(api, { verplaats = false } = {}) {
   stopKiezen();
   stopGebieden(api);
   const el = document.createElement('div');
@@ -284,11 +284,11 @@ export function startKiezen(api) {
   for (const e of ['pointerdown', 'mousedown', 'click', 'keydown']) el.addEventListener(e, (ev) => ev.stopPropagation());
   document.body.appendChild(el);
 
-  const k = { el, page: 0, inhoud: null, geladen: 0, gekozen: [], hover: null, melding: '', luisteraars: [] };
+  const k = { el, verplaats, page: 0, inhoud: null, geladen: 0, gekozen: [], hover: null, melding: '', luisteraars: [] };
   kies = k;
   const ververs = () => {
     const n = k.gekozen.length;
-    tekst.textContent = k.melding || (n ? `${n} picked. Click more, or delete. Click a picked one to unpick it.` : 'Click a line of text or an arrow on the sheet.');
+    tekst.textContent = k.melding || (n ? `${n} picked. Click more, or delete. Click a picked one to unpick it.` : 'Click text, an arrow, a shape, a picture or a markup on the sheet.');
     wis.textContent = n ? `Delete ${n}` : 'Delete';
     wis.disabled = n === 0;
     wis.style.opacity = n ? '1' : '.4';
@@ -323,11 +323,37 @@ export function startKiezen(api) {
     } catch (e) { k.melding = 'The page could not be read.'; console.warn('[seed43] pick:', e); }
     ververs(); teker();
   };
+  const alleAnn = () => { try { return api.getAnnotations?.() || []; } catch { return []; } };
+  // Anything that is not text or joined lines (a picture, a logo, a filled shape):
+  // look at the page itself around the click and take the ink that hangs together.
+  const uitBeeld = async (p) => {
+    let info = null;
+    try { info = api.getPageInfo?.(p.page); if (info?.then) info = await info; } catch {}
+    const W = info?.width, H = info?.height;
+    if (!(W > 0 && H > 0)) return null;
+    const zijde = Math.min(360, W, H), sc = 2;
+    const rx = Math.min(Math.max(0, p.x - zijde / 2), W - zijde), ry = Math.min(Math.max(0, p.y - zijde / 2), H - zijde);
+    const tegel = await api.renderPageTile(p.page, { x: rx, y: ry, width: zijde, height: zijde }, { scale: sc });
+    const bmp = await createImageBitmap(tegel.blob);
+    const cv = document.createElement('canvas');
+    cv.width = bmp.width; cv.height = bmp.height;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+    cx.drawImage(bmp, 0, 0);
+    const d = cx.getImageData(0, 0, cv.width, cv.height);
+    const r = vlekOp(d.data, cv.width, cv.height, (p.x - rx) * sc, (p.y - ry) * sc, { gap: 4 });
+    if (!r || r.tegroot) return r;
+    return { doos: ruimer({ x: rx + r.doos.x / sc, y: ry + r.doos.y / sc, width: r.doos.width / sc, height: r.doos.height / sc }, 0.8) };
+  };
   const onder = (e) => {
     const p = naarPagina(e);
     if (!p) return null;
     if (p.page !== k.page) { laad(p.page); return { p, treffer: null }; }
     if (!k.inhoud) return { p, treffer: null };
+    if (!k.verplaats) {
+      const an = annotatieOp(alleAnn(), p.page, p.x, p.y, Math.max(1.5, 3 / p.s));
+      if (an) return { p, treffer: { soort: 'annotation', id: an.annotation.id, locked: !!an.annotation.locked, doos: an.doos } };
+    }
     const t = tekstOp(k.inhoud.text, p.x, p.y, 1.5 / p.s);
     if (t) return { p, treffer: { soort: 'text', doos: ruimer(t.doos, 0.8), naam: t.item.text } };
     const v = vormOp(k.inhoud.edges, p.x, p.y, { marge: Math.max(1.5, 4 / p.s) });
@@ -349,11 +375,22 @@ export function startKiezen(api) {
     e.stopPropagation(); e.preventDefault();
     if (e.type !== 'pointerdown') return;
     k.melding = '';
-    if (o.treffer) {
-      const i = k.gekozen.findIndex((g) => g.doos.x === o.treffer.doos.x && g.doos.y === o.treffer.doos.y);
-      if (i >= 0) k.gekozen.splice(i, 1); else k.gekozen.push(o.treffer);
-    } else if (o.tegroot) {
-      k.melding = 'That line is part of a larger drawing. Use "Draw areas" for it.';
+    const zet = (t) => {
+      const i = k.gekozen.findIndex((g) => g.doos.x === t.doos.x && g.doos.y === t.doos.y);
+      if (i >= 0) k.gekozen.splice(i, 1); else k.gekozen.push(t);
+    };
+    if (o.treffer) zet(o.treffer);
+    else {
+      // Not text, not a small drawn shape: a picture or fill. Look at the page itself.
+      k.melding = 'Looking...'; ververs();
+      uitBeeld(o.p).then((r) => {
+        if (kies !== k) return;
+        k.melding = '';
+        if (r?.doos) zet({ soort: 'picture', doos: r.doos });
+        else k.melding = r?.tegroot ? 'That is part of a larger drawing. Use "Draw areas" for it.' : 'Nothing found there.';
+        ververs(); teker();
+      }).catch((err) => { console.warn('[seed43] pick picture:', err); k.melding = 'Could not read the page there.'; ververs(); });
+      return;
     }
     ververs(); teker();
   };
@@ -369,13 +406,21 @@ export function startKiezen(api) {
   klaar.addEventListener('click', stopKiezen);
   wis.addEventListener('click', async () => {
     if (!k.gekozen.length || !k.page) return;
-    const ops = k.gekozen.map((g, i) => ({ op: 'create', annotation: {
-      id: `s43-wis-${Date.now()}-${i}`, type: 'redaction', page: k.page,
-      x: g.doos.x, y: g.doos.y, width: g.doos.width, height: g.doos.height, overlayColor: '#ffffff' } }));
-    try { api.applyAnnotationBatch(ops); api.redrawAnnotations?.(); } catch (e) { console.warn('[seed43] pick delete:', e); k.melding = 'Could not mark them.'; ververs(); return; }
+    const ann = k.gekozen.filter((g) => g.soort === 'annotation');
+    const pagina = k.gekozen.filter((g) => g.soort !== 'annotation');
+    if (ann.length) {
+      try { api.applyAnnotationBatch(wisOps(ann.map((g) => ({ id: g.id, locked: g.locked })))); api.redrawAnnotations?.(); }
+      catch (e) { console.warn('[seed43] pick delete:', e); k.melding = 'Could not delete them.'; ververs(); return; }
+    }
     k.gekozen = []; k.hover = null; teker();
-    const gelukt = await pasToe(api);
-    if (!gelukt) { k.melding = 'Press Apply on the Comment tab to remove them.'; }
+    if (pagina.length) {
+      const ops = pagina.map((g, i) => ({ op: 'create', annotation: {
+        id: `s43-wis-${Date.now()}-${i}`, type: 'redaction', page: k.page,
+        x: g.doos.x, y: g.doos.y, width: g.doos.width, height: g.doos.height, overlayColor: '#ffffff' } }));
+      try { api.applyAnnotationBatch(ops); api.redrawAnnotations?.(); } catch (e) { console.warn('[seed43] pick delete:', e); k.melding = 'Could not mark them.'; ververs(); return; }
+      const gelukt = await pasToe(api);
+      if (!gelukt) { k.melding = 'Press Apply on the Comment tab to remove them.'; }
+    }
     k.inhoud = null; k.page = 0;          // the page changed: read it again
     ververs();
     let nu = 0; try { nu = api.getCurrentPage?.() || 0; } catch {}

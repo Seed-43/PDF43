@@ -91,3 +91,86 @@ export function vormOp(edges, x, y, { marge = 2, maxLijnen = 80, maxMaat = 220, 
 export function ruimer(d, r = 1) {
   return { x: d.x - r, y: d.y - r, width: d.width + 2 * r, height: d.height + 2 * r };
 }
+
+// ── Annotations and pictures ────────────────────────────────────────────
+
+/** The box of an annotation (Seed43 element, note, markup), or null. */
+export function annotatieDoos(a) {
+  if (!a) return null;
+  if ([a.x, a.y, a.width, a.height].every(num) && (a.width > 0 || a.height > 0)) return { x: a.x, y: a.y, width: a.width, height: a.height };
+  const xs = [], ys = [];
+  for (const [kx, ky] of [['startX', 'startY'], ['endX', 'endY']]) if (num(a[kx]) && num(a[ky])) { xs.push(a[kx]); ys.push(a[ky]); }
+  for (const p of Array.isArray(a.points) ? a.points : []) if (p && num(p.x) && num(p.y)) { xs.push(p.x); ys.push(p.y); }
+  if (!xs.length) return null;
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+/** The annotation at (x, y) on a page: the smallest box that holds the point. */
+export function annotatieOp(anns, page, x, y, marge = 2) {
+  let beste = null;
+  for (const a of anns || []) {
+    if (!a || a.page !== page || a.type === 'redaction' || !a.id) continue;
+    const d = annotatieDoos(a);
+    if (!d) continue;
+    if (x < d.x - marge || x > d.x + d.width + marge || y < d.y - marge || y > d.y + d.height + marge) continue;
+    const opp = Math.max(d.width, 1) * Math.max(d.height, 1);
+    if (!beste || opp < beste.opp) beste = { annotation: a, doos: d, opp };
+  }
+  return beste;
+}
+
+/**
+ * The picture or drawn thing at a seed point, found from a rendered tile:
+ * RGBA pixels, `w` x `h`, white paper. Marks as ink every pixel that is not
+ * near white, joins ink closer than `gap` pixels, and floods from the ink
+ * nearest the seed. Gives the box of that ink in pixels, or { tegroot: true }
+ * when it runs to the tile's edge (it is part of something bigger), or null
+ * when there is no ink by the seed.
+ */
+export function vlekOp(data, w, h, sx, sy, { gap = 4, zoek = 6, wit = 245 } = {}) {
+  const inkt = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const a = data[i * 4 + 3];
+    if (a < 16) continue;
+    if ((data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]) / 3 < wit) inkt[i] = 1;
+  }
+  // The ink nearest the seed.
+  let start = -1, dBest = Infinity;
+  for (let y = Math.max(0, Math.floor(sy) - zoek); y <= Math.min(h - 1, Math.ceil(sy) + zoek); y++) {
+    for (let x = Math.max(0, Math.floor(sx) - zoek); x <= Math.min(w - 1, Math.ceil(sx) + zoek); x++) {
+      if (!inkt[y * w + x]) continue;
+      const d = Math.hypot(x - sx, y - sy);
+      if (d < dBest) { dBest = d; start = y * w + x; }
+    }
+  }
+  if (start < 0) return null;
+  const gezien = new Uint8Array(w * h);
+  const rij = [start];
+  gezien[start] = 1;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1, raakt = false;
+  while (rij.length) {
+    const i = rij.pop();
+    const x = i % w, y = (i - x) / w;
+    if (inkt[i]) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) raakt = true;
+    }
+    // Neighbours within the gap, so ink separated by less than it is one thing.
+    for (let dy = -gap; dy <= gap; dy++) {
+      const yy = y + dy;
+      if (yy < 0 || yy >= h) continue;
+      for (let dx = -gap; dx <= gap; dx++) {
+        const xx = x + dx;
+        if (xx < 0 || xx >= w) continue;
+        const j = yy * w + xx;
+        if (gezien[j] || !inkt[j]) continue;
+        gezien[j] = 1;
+        rij.push(j);
+      }
+    }
+    if (raakt) return { tegroot: true };
+  }
+  if (x1 < 0) return null;
+  return { doos: { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 } };
+}

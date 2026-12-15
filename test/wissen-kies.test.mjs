@@ -34,3 +34,36 @@ test('a big connected drawing is refused', () => {
 test('grown box', () => {
   assert.deepEqual(ruimer({ x: 10, y: 10, width: 5, height: 5 }, 1), { x: 9, y: 9, width: 7, height: 7 });
 });
+
+import { annotatieDoos, annotatieOp, vlekOp } from '../src/wissen-kies.js';
+
+test('annotation boxes and the smallest under the pointer', () => {
+  const anns = [
+    { id: 'a', page: 1, type: 'box', x: 0, y: 0, width: 100, height: 100 },
+    { id: 'b', page: 1, type: 'textbox', x: 10, y: 10, width: 20, height: 10 },
+    { id: 'c', page: 1, type: 'line', startX: 50, startY: 50, endX: 90, endY: 50 },
+    { id: 'd', page: 2, type: 'box', x: 0, y: 0, width: 100, height: 100 },
+    { id: 'r', page: 1, type: 'redaction', x: 0, y: 0, width: 100, height: 100 },
+  ];
+  assert.equal(annotatieOp(anns, 1, 15, 15).annotation.id, 'b');
+  assert.equal(annotatieOp(anns, 1, 70, 51).annotation.id, 'c');
+  assert.equal(annotatieOp(anns, 1, 5, 90).annotation.id, 'a');
+  assert.equal(annotatieOp(anns, 1, 500, 500), null);
+  assert.deepEqual(annotatieDoos(anns[2]), { x: 50, y: 50, width: 40, height: 0 });
+});
+
+const vlak = (w, h, blokken) => {
+  const d = new Uint8ClampedArray(w * h * 4).fill(255);
+  for (const [x0, y0, x1, y1] of blokken) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = 0; }
+  return d;
+};
+test('a picture found from pixels; ink within the gap joins, far ink does not', () => {
+  const d = vlak(100, 100, [[20, 20, 40, 40], [43, 20, 60, 40], [80, 80, 90, 90]]);
+  assert.deepEqual(vlekOp(d, 100, 100, 30, 30).doos, { x: 20, y: 20, width: 41, height: 21 });
+  assert.deepEqual(vlekOp(d, 100, 100, 85, 85).doos, { x: 80, y: 80, width: 11, height: 11 });
+  assert.equal(vlekOp(d, 100, 100, 5, 60), null);
+});
+test('ink running to the tile edge is too big', () => {
+  const d = vlak(50, 50, [[0, 20, 49, 22]]);
+  assert.deepEqual(vlekOp(d, 50, 50, 25, 21), { tegroot: true });
+});
