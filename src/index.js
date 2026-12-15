@@ -285,7 +285,7 @@ function bouwTab(api, aan) {
         onRun: () => bladVenster(api).catch((e) => alert(e.message || e)),
       }, {
         type: 'action', id: 'delete', label: { en: 'Delete', nl: 'Wissen' }, icon: ICOON_WISSEN, size: 'large',
-        title: { en: 'Delete for good: draw boxes over the sheet (a title block, a key, an arrow) to remove what is part of the PDF. Keep markups leaves every markup and Seed43 element alone. Not hidden or covered. One undo step.', nl: 'Volledig wissen: teken vakken over het blad.' },
+        title: { en: 'Delete for good: draw boxes over the sheet to remove what is part of the PDF. Keep markups leaves markups and Seed43 elements alone. One undo step.', nl: 'Volledig wissen: teken vakken over het blad.' },
         onRun: () => startWissen(api),
       }, {
         type: 'action', id: 'tips', label: { en: 'Tips', nl: 'Tips' }, icon: ICOON_TIPS, size: 'large',
