@@ -29,6 +29,7 @@ export function stopWissen(api, { wisNieuwe = false } = {}) {
     if (nieuw.length) { try { api.applyAnnotationBatch(nieuw.map((a) => ({ op: 'delete', id: a.id }))); api.redrawAnnotations?.(); } catch {} }
   }
   try { if (api.getCurrentTool?.() === 'redaction') api.setTool('select'); } catch {}
+  try { b.klaar?.(); } catch {}
 }
 
 /** The sheet's own background colour round a box on a page, or white. */
@@ -116,7 +117,7 @@ export async function pasToe(api) {
 }
 
 
-export function startWissen(api) {
+export function startWissen(api, { klaar } = {}) {
   stopWissen(api);
   const eerder = new Set(merken(api).map((a) => a.id));
   const el = document.createElement('div');
@@ -154,7 +155,7 @@ export function startWissen(api) {
     wis.style.opacity = hier ? '1' : '.4';
     stop.textContent = n.length ? 'Cancel' : 'Done';
   };
-  balk = { el, eerder, klok: setInterval(ververs, 300) };
+  balk = { el, eerder, klaar, klok: setInterval(ververs, 300) };
   stop.addEventListener('click', () => stopWissen(api, { wisNieuwe: true }));
   wis.addEventListener('click', async () => {
     const hier = nieuw().filter((a) => a.page === huidig());

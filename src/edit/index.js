@@ -362,8 +362,9 @@ function maakBalk(sluit, boven) {
   const knop = (t, fn, titel) => { const k = document.createElement('button'); k.textContent = t; k.title = titel || ''; k.style.cssText = 'font:inherit;padding:3px 10px;border:1px solid #c8ccd1;border-radius:7px;background:#f5f5f5;cursor:pointer;'; k.addEventListener('click', fn); return k; };
   const del = knop('Delete', () => verwijder(), 'Delete the selection from the PDF (Delete key)');
   const mv = knop('Move', () => zetVerplaatsen(), 'Drag the selection to a new place (M)');
+  const gebied = knop('Delete area', () => { stopEdit(); melder(); gebiedWisser(); }, 'Draw boxes over the sheet and delete everything inside from the PDF. Keep markups leaves markups and Seed43 elements alone.');
   const x = knop('Close', sluit, 'Leave Edit PDF (Esc)');
-  b.append(tekst, del, mv, x);
+  b.append(tekst, del, mv, gebied, x);
   document.body.appendChild(b);
   return { el: b, tekst, del, mv };
 }
@@ -383,6 +384,8 @@ function meld(t) {
 // ── On and off ─────────────────────────────────────────────────────────────
 
 export function zetMelder(fn) { melder = fn || (() => {}); }
+let gebiedWisser = () => {};   // starts Delete area (wissen.js); set by index.js
+export function zetGebiedWisser(fn) { gebiedWisser = fn || (() => {}); }
 
 export function wisselEdit(a) {
   if (actief) { stopEdit(); return false; }

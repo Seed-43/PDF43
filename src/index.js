@@ -97,6 +97,8 @@ const tools = () => (WEB ? TOOLS.filter((t) => t.id !== 'ocr') : TOOLS);
 export async function activate(api) {
   hertekenOveral(api);   // changes show at once in continuous view too
   E.zetMelder(() => werkEditBij(api));
+  // Edit's "Delete area": leave Edit, draw boxes, come back to Edit when done.
+  E.zetGebiedWisser(() => startWissen(api, { klaar: () => { if (E.kan(api) && !E.isAan()) { E.wisselEdit(api); werkEditBij(api); } } }));
   registreerEditProef(api);
   if (WEB) {
     webStandaard();
@@ -140,7 +142,7 @@ function editItems(api) {
   const nodig = kan ? null : 'Needs a newer Open PDF Studio (with page objects for plug-ins)';
   return [
     { type: 'action', id: 'edit-pdf', label: { en: 'Edit', nl: 'Bewerken' }, icon: ICOON_EDIT, size: 'large', active: aan, disabled: !!nodig,
-      title: nodig || 'Edit the sheet like a drawing: click a line or text, or drag a box, then Delete or Move in the bar at the top. Esc leaves.',
+      title: nodig || 'Edit the sheet like a drawing: click a line or text, or drag a box, then Delete or Move in the bar at the top, or Delete area to draw boxes over the sheet. Esc leaves.',
       onRun: () => { if (E.kan(api)) { E.wisselEdit(api); werkEditBij(api); } } },
   ];
 }
@@ -283,10 +285,6 @@ function bouwTab(api, aan) {
         type: 'action', id: 'sheet', label: { en: 'Sheet', nl: 'Blad' }, icon: ICOON_BLAD, size: 'large',
         title: { en: 'Add a drawing sheet or memo: to this page, to every page, or as a new PDF with as many pages as you need.', nl: 'Tekenblad of memo toevoegen: aan deze pagina, op alle bladzijden of als nieuwe PDF.' },
         onRun: () => bladVenster(api).catch((e) => alert(e.message || e)),
-      }, {
-        type: 'action', id: 'delete', label: { en: 'Delete', nl: 'Wissen' }, icon: ICOON_WISSEN, size: 'large',
-        title: { en: 'Delete for good: draw boxes over the sheet to remove what is part of the PDF. Keep markups leaves markups and Seed43 elements alone. One undo step.', nl: 'Volledig wissen: teken vakken over het blad.' },
-        onRun: () => startWissen(api),
       }, {
         type: 'action', id: 'tips', label: { en: 'Tips', nl: 'Tips' }, icon: ICOON_TIPS, size: 'large',
         title: { en: 'Show or hide the Seed43 tips: the animated guides when placing or selecting, and the properties card. On again brings back the ones you ticked off.', nl: 'Seed43-tips tonen of verbergen.' },
