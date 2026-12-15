@@ -187,7 +187,7 @@ export function stopGebieden(api, { wisNieuwe = false } = {}) {
 }
 
 /** The app's Apply button lives on its Comment tab: open the tab, press it, come back. */
-async function pasToe(api) {
+export async function pasToe(api) {
   const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
   const actief = document.querySelector('.ribbon-tab.active, .ribbon-tab[aria-selected="true"]');
   const comment = document.querySelector('.ribbon-tab[data-tab="comment"]');
