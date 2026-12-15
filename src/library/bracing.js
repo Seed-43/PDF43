@@ -16,6 +16,7 @@
 //   colour       line colour (#rrggbb), empty = the standard blue
 //   pattern      dashed, solid, dotted, dashdot or long; empty = standard dashed
 //   tagColour    the tag in the line colour, else black
+//   weight       line width in points; 0 = the standard (0.9, bars 1.3)
 //   wrap         wrap the tag after this many characters (0 = no wrapping);
 //                a | in the tag always starts a new line
 
@@ -25,7 +26,7 @@ const TEKST = '#111111';
 const TEKST_PT = 7;
 
 export const BRACING_STANDAARD = { tag: 'JHD', wallOffset: 1, tagOffset: 1, both: false, flip: false, above: false, round05: false, fromEnd: 0,
-  tagOnly: false, turn: false, colour: '', pattern: '', tagColour: false, wrap: 0 };
+  tagOnly: false, turn: false, colour: '', pattern: '', tagColour: false, wrap: 0, weight: 0 };
 
 /** Line patterns offered in the form, and their canvas dash arrays. */
 export const BRACING_PATRONEN = [['', 'Standard'], ['dashed', 'Dashed'], ['solid', 'Solid'], ['dotted', 'Dotted'], ['dashdot', 'Dash dot'], ['long', 'Long dash']];
@@ -150,6 +151,7 @@ export function tekenBracing(ctx, ann) {
   };
   const staaf = isStaafBracing(g.it.tag);
   if (staaf) { ctx.setLineDash([]); ctx.lineWidth = 1.3; }
+  if (num(g.it.weight, 0) > 0) ctx.lineWidth = Math.min(20, num(g.it.weight, 0));
   if (PATROON[g.it.pattern]) {
     ctx.setLineDash(PATROON[g.it.pattern]);
     ctx.lineCap = g.it.pattern === 'dotted' ? 'round' : 'butt';

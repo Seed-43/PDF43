@@ -969,6 +969,9 @@ function bracingPaneel(el, ann, update, e, g) {
   kleurRij.append(kleurInv, standaard);
   veld(el, 'Colour', kleurRij);
   veld(el, 'Pattern', keuze(BRACING_PATRONEN, it.pattern || '', (v) => zet((x) => { x.pattern = v; })));
+  const dikte = getal(it.weight || 0, (n) => zet((x) => { x.weight = Math.max(0, Math.min(20, n)); }), 0.25);
+  dikte.title = 'Line width in points. 0 = the standard thin line. Try 2 to 4 for a wide bracing line.';
+  veld(el, 'Line width (pt, 0 = standard)', dikte);
   veld(el, 'Tag colour', keuze([['0', 'Black'], ['1', 'Same as line']], it.tagColour ? '1' : '0', (v) => zet((x) => { x.tagColour = v === '1'; })));
   groep(el, 'Placement');
   veld(el, 'Wall offset (paper mm)', getal(it.wallOffset, (n) => zet((x) => { x.wallOffset = n; }), 0.5));
@@ -1359,6 +1362,7 @@ function meervoudPaneel(api, anns, opnieuw) {
       if (!w.every((v) => v === w[0])) inp.placeholder = 'Mixed';
       return inp;
     };
+    veld(el, 'Line width (pt, 0 = standard)', getalGedeeld('weight', 0.25, (n) => brPas((i) => { i.weight = Math.max(0, Math.min(20, n)); })));
     veld(el, 'Wrap after (characters)', getalGedeeld('wrap', 1, (n) => brPas((i) => { i.wrap = Math.max(0, Math.round(n)); })));
     veld(el, 'Wall offset (paper mm)', getalGedeeld('wallOffset', 0.5, (n) => brPas((i) => { i.wallOffset = n; })));
     veld(el, 'Tag offset (paper mm)', getalGedeeld('tagOffset', 0.5, (n) => brPas((i) => { i.tagOffset = n; })));

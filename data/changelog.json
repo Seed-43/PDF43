@@ -8,7 +8,8 @@
         "Bracing: select several bracing lines and change their tag, layout, colour, pattern and offsets all at once",
         "Bracing: a round grip by the tag slides it along the line (snaps back to the middle near it); the \"Tag from end A\" box is gone",
         "Bracing: Wrap after (characters) wraps a long tag onto several lines between words; a | in the tag always starts a new line",
-        "Bolt groups: the label can be moved with its own grip (an arrow points back at the bolts), hidden, put back, and given your own text, like steel. Label text is now an option on every element, including when several are selected"
+        "Bolt groups: the label can be moved with its own grip (an arrow points back at the bolts), hidden, put back, and given your own text, like steel. Label text is now an option on every element, including when several are selected",
+        "Bracing: Line width (pt) makes the bracing line thicker, for one line or several selected at once. 0 keeps the standard thin line"
       ]
     }
   },
