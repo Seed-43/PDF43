@@ -341,6 +341,18 @@ export function zetVerplaatsen(aan) {
 
 // ── The bar ────────────────────────────────────────────────────────────────
 
+// Top of the page area (the scrolling view with the pages), so the bar sits
+// on the paper and not on the grey bars under the ribbon.
+function bovenkantPaginas(terugval) {
+  let el = document.querySelector('.page-wrapper');
+  while (el && el !== document.body) {
+    const st = getComputedStyle(el);
+    if (/(auto|scroll)/.test(st.overflowY) && el.scrollHeight > el.clientHeight) return el.getBoundingClientRect().top;
+    el = el.parentElement;
+  }
+  return terugval + 30;
+}
+
 function maakBalk(sluit, boven) {
   const b = document.createElement('div');
   b.setAttribute('data-seed43', 'edit-bar');
@@ -388,7 +400,7 @@ export function wisselEdit(a) {
   if (boven > 0) laag.style.top = `${boven}px`;
   document.body.appendChild(laag);
   actief = { doek, laag, page: api.getCurrentPage?.() || 1, objecten: [], revisie: null, keuze: new Map(), hover: null, sleep: null, leesNr: 0, bezig: false, verplaatsModus: false };
-  actief.balk = maakBalk(() => { stopEdit(); melder(); }, boven);
+  actief.balk = maakBalk(() => { stopEdit(); melder(); }, bovenkantPaginas(boven));
   maatDoek();
 
   laag.addEventListener('pointerdown', async (e) => {
