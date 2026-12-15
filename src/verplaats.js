@@ -8,7 +8,7 @@
 // spot, selected, to drag where it goes. When done it is made part of the
 // page on the next save.
 
-import { pasToe, achtergrond } from './wissen.js';
+import { pasBeschermd, achtergrond } from './wissen.js';
 
 const BALK = 'seed43-verplaats-balk';
 let balk = null;
@@ -113,7 +113,7 @@ export function openVerplaats(api) {
           x: box.x, y: box.y, width: box.width, height: box.height, overlayColor: kleur } },
       ]);
       api.redrawAnnotations?.();
-      const gelukt = await pasToe(api);
+      const gelukt = await pasBeschermd(api, nieuw.page || pagina, [box], [nieuw.id]);
       await wacht(300);
       api.applyAnnotationBatch([{ op: 'update', id: nieuw.id, changes: { x: box.x, y: box.y } }]);
       api.redrawAnnotations?.();

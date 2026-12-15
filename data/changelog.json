@@ -12,7 +12,8 @@
         "Delete: Pick in an area. Drag a box round part of the sheet and it is drawn. Everything in it (text, arrows and other drawn shapes, pictures and scanned linework, Seed43 elements and markups) becomes pickable as blue outlines: click the ones to delete, then delete just those, for good. Pictures are removed pixel for pixel, so what crosses them is kept",
         "Move: move part of the sheet. Draw a box round lines, text or a title block with the vector snippet tool, press Move, then drag the copy to its new place. The old spot is cleared for good",
         "Delete and Move: the cleared spot takes the colour of the sheet around it (pink room, yellow floor), not a white patch",
-        "Bolt groups: the label can be moved with its own grip (an arrow points back at the bolts), hidden, put back, and given your own text, like steel. Label text is now an option on every element (members, sections, bolts), including when several are selected"
+        "Bolt groups: the label can be moved with its own grip (an arrow points back at the bolts), hidden, put back, and given your own text, like steel. Label text is now an option on every element (members, sections, bolts), including when several are selected",
+        "Delete and Move: other annotations are no longer lost when an area crosses their bounding box (a long diagonal or bracing line is put aside and put back around the apply). Pick in an area splits crossing lines in a picture into strokes, so an arrow can be picked without the door or wall it crosses"
       ]
     }
   },

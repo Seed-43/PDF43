@@ -11,7 +11,7 @@
 // page). Nothing is hidden or covered: the annotations are deleted, so they
 // are not in the saved PDF either (name notes, links and all). One undo step.
 
-import { kandidaten, vlekken, ruimer, ringKleur } from './wissen-kies.js';
+import { kandidaten, vlekken, streken, ruimer, ringKleur, annotatieDoos } from './wissen-kies.js';
 import { naarPagina, teken } from './library/overlay.js';
 
 const SEED43_ELEMENTEN = ['seed43Section', 'seed43BoltGroup', 'seed43Member'];
@@ -210,6 +210,39 @@ export async function achtergrond(api, page, doos) {
   } catch { return '#ffffff'; }
 }
 
+/**
+ * Apply the area marks without losing other annotations. The app's Apply
+ * deletes every annotation whose bounding box touches a mark, so a long
+ * diagonal line or a bracing line is lost if a mark crosses its box. Those
+ * that are not meant to go are put aside before and put back after.
+ * `doosjes`: the marks' boxes; `blijf`: ids that may go (picked for deletion).
+ */
+export async function pasBeschermd(api, page, doosjes, blijf = []) {
+  const raakt = (d) => doosjes.some((r) => d.x < r.x + r.width + 0.5 && d.x + d.width > r.x - 0.5 && d.y < r.y + r.height + 0.5 && d.y + d.height > r.y - 0.5);
+  let opzij = [];
+  try {
+    opzij = (api.getAnnotations?.() || []).filter((a) => {
+      if (!a?.id || a.page !== page || a.type === 'redaction' || blijf.includes(a.id)) return false;
+      const d = annotatieDoos(a);
+      return !d || raakt(d);
+    }).map((a) => JSON.parse(JSON.stringify(a)));
+  } catch { opzij = []; }
+  if (opzij.length) {
+    try { api.applyAnnotationBatch(opzij.map((a) => ({ op: 'delete', id: a.id }))); } catch (e) { console.warn('[seed43] set aside:', e); opzij = []; }
+  }
+  let gelukt = false;
+  try { gelukt = await pasToe(api); } finally {
+    if (opzij.length) {
+      const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
+      await wacht(500);
+      try { await api.waitForPageAnnotations?.(page); } catch {}
+      try { api.applyAnnotationBatch(opzij.map((a) => ({ op: 'create', annotation: a }))); api.redrawAnnotations?.(); }
+      catch (e) { console.warn('[seed43] put back:', e); }
+    }
+  }
+  return gelukt;
+}
+
 export async function pasToe(api) {
   const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
   const actief = document.querySelector('.ribbon-tab.active, .ribbon-tab[aria-selected="true"]');
@@ -267,7 +300,7 @@ export function startGebieden(api) {
       api.applyAnnotationBatch(hier.map((a, i) => ({ op: 'update', id: a.id, changes: { overlayColor: kleuren[i] } })));
       api.redrawAnnotations?.();
     } catch (e) { console.warn('[seed43] delete areas:', e); }
-    const gelukt = await pasToe(api);
+    const gelukt = await pasBeschermd(api, huidig(), hier.map((a) => ({ x: a.x, y: a.y, width: a.width, height: a.height })));
     if (!gelukt) tekst.textContent = 'Press Apply on the Comment tab to remove the areas.';
     else if (!nieuw().length) stopGebieden(api);
   });
@@ -376,11 +409,22 @@ export function startKiezen(api) {
     cx.drawImage(bmp, 0, 0);
     const d = cx.getImageData(0, 0, cv.width, cv.height);
     const f = cv.width / w;
-    return vlekken(d.data, cv.width, cv.height, { gap: Math.round(2.5 * f) }).map((v) => ({
-      soort: 'picture',
-      doos: { x: x + v.doos.x / f, y: y + v.doos.y / f, width: v.doos.width / f, height: v.doos.height / f },
-      rects: v.rects && v.rects.map((r) => ({ x: x + (r.x - 1) / f, y: y + (r.y - 1) / f, width: (r.w + 2) / f, height: (r.h + 2) / f })),
-    }));
+    const pt = (r) => ({ x: x + (r.x - 1) / f, y: y + (r.y - 1) / f, width: (r.w + 2) / f, height: (r.h + 2) / f });
+    const uit = [];
+    // Words and small marks are pieces of ink; a piece made of crossing lines
+    // (an arrow over a door leaf) is split into strokes, so one can be picked alone.
+    for (const v of vlekken(d.data, cv.width, cv.height, { gap: 1, min: 4 })) {
+      if (v.rects && v.rects.length >= 4) {
+        for (const st of streken(v.rects)) {
+          const rs = st.rects.map(pt);
+          const x0 = Math.min(...rs.map((r) => r.x)), y0 = Math.min(...rs.map((r) => r.y));
+          uit.push({ soort: 'picture', doos: { x: x0, y: y0, width: Math.max(...rs.map((r) => r.x + r.width)) - x0, height: Math.max(...rs.map((r) => r.y + r.height)) - y0 }, rects: rs });
+        }
+      } else {
+        uit.push({ soort: 'picture', doos: { x: x + v.doos.x / f, y: y + v.doos.y / f, width: v.doos.width / f, height: v.doos.height / f }, rects: v.rects && v.rects.map(pt) });
+      }
+    }
+    return uit;
   };
   const zetGebied = async (box) => {
     k.gebied = box; k.kand = []; k.gekozen = []; k.hover = null; k.melding = 'Looking...'; ververs(); teker();
@@ -476,7 +520,7 @@ export function startKiezen(api) {
         id: `s43-wis-${Date.now()}-${i}`, type: 'redaction', page: k.page,
         x: st.doos.x, y: st.doos.y, width: st.doos.width, height: st.doos.height, overlayColor: kleuren[i] } }));
       try { api.applyAnnotationBatch(ops); api.redrawAnnotations?.(); } catch (e) { console.warn('[seed43] pick delete:', e); k.melding = 'Could not mark them.'; ververs(); return; }
-      const gelukt = await pasToe(api);
+      const gelukt = await pasBeschermd(api, k.page, stukken.map((st) => st.doos));
       if (!gelukt) { k.melding = 'Press Apply on the Comment tab to remove them.'; }
     }
     // The page changed: read it again and offer what is left in the same area.

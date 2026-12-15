@@ -306,3 +306,32 @@ export function vlekken(data, w, h, { gap = 5, wit = 245, min = 6, maxRect = 40,
   }
   return uit;
 }
+
+/**
+ * Splits the ink of one connected piece into strokes, so a line that crosses
+ * another (an arrow's shaft over a door leaf) can be picked on its own: each
+ * long run is a stroke, and the small bits (an arrow head, a corner) join
+ * into groups with the bits next to them. `rects` are {x, y, w, h} in pixels.
+ * Gives [{ rects, doos }] (doos: box of the group, in the same pixels).
+ */
+export function streken(rects, { lang = 10, naast = 2 } = {}) {
+  const lange = [], kleine = [];
+  for (const r of rects) (Math.max(r.w, r.h) >= lang ? lange : kleine).push(r);
+  const uit = lange.map((r) => ({ rects: [r], doos: { x: r.x, y: r.y, width: r.w, height: r.h } }));
+  // Small bits that touch (within `naast` pixels) are one group.
+  const raak = (a, b) => a.x <= b.x + b.w + naast && b.x <= a.x + a.w + naast && a.y <= b.y + b.h + naast && b.y <= a.y + a.h + naast;
+  const gezien = new Set();
+  for (let i = 0; i < kleine.length; i++) {
+    if (gezien.has(i)) continue;
+    gezien.add(i);
+    const rij = [i], groep = [];
+    while (rij.length) {
+      const n = rij.pop(); groep.push(kleine[n]);
+      for (let j = 0; j < kleine.length; j++) if (!gezien.has(j) && raak(kleine[n], kleine[j])) { gezien.add(j); rij.push(j); }
+    }
+    const x0 = Math.min(...groep.map((r) => r.x)), y0 = Math.min(...groep.map((r) => r.y));
+    const x1 = Math.max(...groep.map((r) => r.x + r.w)), y1 = Math.max(...groep.map((r) => r.y + r.h));
+    uit.push({ rects: groep, doos: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } });
+  }
+  return uit;
+}
