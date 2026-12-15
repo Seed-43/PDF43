@@ -16,6 +16,7 @@
 //   colour       line colour (#rrggbb), empty = the standard blue
 //   pattern      dashed, solid, dotted, dashdot or long; empty = standard dashed
 //   tagColour    the tag in the line colour, else black
+//   mask         a white box behind the tag, so the lines under it do not show
 //   weight       line width in points; 0 = the standard (0.9, bars 1.3)
 //   wrap         wrap the tag after this many characters (0 = no wrapping);
 //                a | in the tag always starts a new line
@@ -26,7 +27,7 @@ const TEKST = '#111111';
 const TEKST_PT = 7;
 
 export const BRACING_STANDAARD = { tag: 'JHD', wallOffset: 1, tagOffset: 1, both: false, flip: false, above: false, round05: false, fromEnd: 0,
-  tagOnly: false, turn: false, colour: '', pattern: '', tagColour: false, wrap: 0, weight: 0 };
+  tagOnly: false, turn: false, colour: '', pattern: '', tagColour: false, wrap: 0, weight: 0, mask: false };
 
 /** Line patterns offered in the form, and their canvas dash arrays. */
 export const BRACING_PATRONEN = [['', 'Standard'], ['dashed', 'Dashed'], ['solid', 'Solid'], ['dotted', 'Dotted'], ['dashdot', 'Dash dot'], ['long', 'Long dash']];
@@ -196,6 +197,14 @@ export function tekenBracing(ctx, ann) {
     // Alphabetic baselines (the same in every renderer): cap height about
     // 0.75 of the size, descenders about 0.22.
     ctx.textBaseline = 'alphabetic';
+    if (g.it.mask) {
+      const breed = Math.max(...regels.map((t) => ctx.measureText(t).width)) + 3;
+      const hoogte = (regels.length - 1) * r + TEKST_PT * 0.97 + 2;
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-breed / 2, naarOnder ? -1 : -hoogte + 1, breed, hoogte);
+      ctx.restore();
+    }
     if (naarOnder) regels.forEach((t, i) => ctx.fillText(t, 0, i * r + TEKST_PT * 0.75));
     else regels.forEach((t, i) => ctx.fillText(t, 0, -(regels.length - 1 - i) * r - TEKST_PT * 0.22));
   }

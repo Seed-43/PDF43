@@ -973,6 +973,7 @@ function bracingPaneel(el, ann, update, e, g) {
   dikte.title = 'Line width in points. 0 = the standard thin line. Try 2 to 4 for a wide bracing line.';
   veld(el, 'Line width (pt, 0 = standard)', dikte);
   veld(el, 'Tag colour', keuze([['0', 'Black'], ['1', 'Same as line']], it.tagColour ? '1' : '0', (v) => zet((x) => { x.tagColour = v === '1'; })));
+  veld(el, 'Mask text', keuze([['0', 'No'], ['1', 'Yes (white box behind the tag)']], it.mask ? '1' : '0', (v) => zet((x) => { x.mask = v === '1'; })));
   groep(el, 'Placement');
   veld(el, 'Wall offset (paper mm)', getal(it.wallOffset, (n) => zet((x) => { x.wallOffset = n; }), 0.5));
   veld(el, 'Tag offset (paper mm)', getal(it.tagOffset, (n) => zet((x) => { x.tagOffset = n; }), 0.5));
@@ -1356,6 +1357,7 @@ function meervoudPaneel(api, anns, opnieuw) {
     veld(el, 'Colour', kleurRij);
     veld(el, 'Pattern', gedeeld(itemsBr.map((i) => i.pattern || ''), BRACING_PATRONEN, (v) => brPas((i) => { i.pattern = v; })));
     veld(el, 'Tag colour', gedeeld(itemsBr.map((i) => ja(i.tagColour)), [['0', 'Black'], ['1', 'Same as line']], (v) => brPas((i) => { i.tagColour = v === '1'; })));
+    veld(el, 'Mask text', gedeeld(itemsBr.map((i) => ja(i.mask)), [['0', 'No'], ['1', 'Yes (white box behind the tag)']], (v) => brPas((i) => { i.mask = v === '1'; })));
     const getalGedeeld = (sleutel, stap, wijzig) => {
       const w = itemsBr.map((i) => i[sleutel] ?? 0);
       const inp = getal(w.every((v) => v === w[0]) ? w[0] : '', wijzig, stap);

@@ -1,5 +1,14 @@
 [
   {
+    "version": "26.12.17",
+    "date": "2026-12-16",
+    "notes": {
+      "New": [
+        "Bracing: Mask text puts a white box behind the tag so the lines under it do not show, for one line or several selected at once"
+      ]
+    }
+  },
+  {
     "version": "26.12.16",
     "date": "2026-12-16",
     "notes": {
