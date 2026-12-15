@@ -1,5 +1,10 @@
 // Delete: remove PDF items for good, so they leave no trace.
 //
+// Two ways: draw AREAS over the page (the title block, a plan key, a stamp
+// that is part of the sheet) and everything inside is removed from the page
+// itself, text, lines, images, with the app's own Apply Redactions (the
+// content is deleted, not covered); or pick ITEMS by kind (below).
+//
 // Pick what to remove (Seed43 elements, stamps, drawing sheets and memos,
 // notes, links, other markups), and where (the selection, this page, every
 // page). Nothing is hidden or covered: the annotations are deleted, so they
@@ -68,6 +73,7 @@ const CSS = `
 #${ID} .n{margin-left:auto;opacity:.6;font-variant-numeric:tabular-nums;}
 #${ID} .knoppen{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
 #${ID} button{font:inherit;padding:5px 16px;border-radius:5px;cursor:pointer;border:1px solid var(--theme-border,#666);background:transparent;color:inherit;}
+#${ID} button.gebieden{width:100%;border-color:#dc2626;color:#fca5a5;}
 #${ID} button.wis{border-color:#dc2626;color:#fff;background:#dc2626;}
 #${ID} button.wis:disabled{opacity:.4;cursor:default;}
 `;
@@ -89,7 +95,10 @@ export function openWissen(api) {
   laag.id = ID;
   laag.innerHTML = `<div class="kaart" role="dialog" aria-modal="true"><h3>Delete</h3>
     <p class="uitleg">Removes the items from the PDF completely, as if they were never there: nothing is hidden or covered, and they are not in the saved file. One undo step.</p>
-    <h4>Where</h4><div class="waar"></div><h4>What</h4><div class="wat"></div>
+    <h4>Areas of the sheet</h4>
+    <p class="uitleg">Draw boxes over what is part of the sheet, such as a title block or a key. Everything inside is removed from the page.</p>
+    <button class="gebieden">Draw areas to delete...</button>
+    <h4>Items</h4><h4 style="margin-top:2px;font-weight:400;opacity:.6">Where</h4><div class="waar"></div><h4>What</h4><div class="wat"></div>
     <div class="knoppen"><button class="nee">Cancel</button><button class="wis"></button></div></div>`;
   for (const e of ['pointerdown', 'mousedown', 'click', 'wheel', 'keydown']) laag.addEventListener(e, (ev) => ev.stopPropagation());
 
@@ -128,6 +137,7 @@ export function openWissen(api) {
     wis.disabled = n === 0;
   }
   laag.querySelector('.nee').addEventListener('click', sluitWissen);
+  laag.querySelector('.gebieden').addEventListener('click', () => { sluitWissen(); startGebieden(api); });
   laag.addEventListener('keydown', (e) => { if (e.key === 'Escape') sluitWissen(); });
   wis.addEventListener('click', () => {
     const lijst = kies();
@@ -143,4 +153,90 @@ export function openWissen(api) {
   document.body.appendChild(laag);
   ververs();
   wis.focus();
+}
+
+// ── Areas: boxes over the sheet, removed with the app's Apply Redactions ──
+
+const BALK = 'seed43-wissen-balk';
+let balk = null;
+
+const isMerk = (a) => a && a.type === 'redaction';
+const merken = (api) => { try { return (api.getAnnotations?.() || []).filter(isMerk); } catch { return []; } };
+
+export function stopGebieden(api, { wisNieuwe = false } = {}) {
+  const b = balk;
+  if (!b) return;
+  balk = null;
+  clearInterval(b.klok);
+  b.el.remove();
+  if (wisNieuwe) {
+    const nieuw = merken(api).filter((a) => !b.eerder.has(a.id));
+    if (nieuw.length) { try { api.applyAnnotationBatch(nieuw.map((a) => ({ op: 'delete', id: a.id }))); api.redrawAnnotations?.(); } catch {} }
+  }
+  try { if (api.getCurrentTool?.() === 'redaction') api.setTool('select'); } catch {}
+}
+
+/** The app's Apply button lives on its Comment tab: open the tab, press it, come back. */
+async function pasToe(api) {
+  const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
+  const actief = document.querySelector('.ribbon-tab.active, .ribbon-tab[aria-selected="true"]');
+  const comment = document.querySelector('.ribbon-tab[data-tab="comment"]');
+  if (comment && comment !== actief) comment.click();
+  let knop = null;
+  for (let i = 0; i < 30 && !(knop = document.getElementById('btn-apply-redactions')); i++) await wacht(50);
+  if (!knop) return false;
+  knop.click();
+  // The app asks to confirm, applies, and shows its own message.
+  if (actief && actief !== comment) { await wacht(400); try { actief.click(); } catch {} }
+  return true;
+}
+
+export function startGebieden(api) {
+  stopGebieden(api);
+  const eerder = new Set(merken(api).map((a) => a.id));
+  const el = document.createElement('div');
+  el.id = BALK;
+  el.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:100000;display:flex;align-items:center;gap:10px;padding:8px 12px;'
+    + 'border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.4);background:var(--theme-surface,#2b2d31);color:var(--theme-text,#e8e8e8);'
+    + 'border:1px solid #dc2626;font:13px system-ui,Segoe UI,sans-serif;';
+  const tekst = document.createElement('span');
+  const wis = document.createElement('button');
+  const stop = document.createElement('button');
+  stop.textContent = 'Cancel';
+  const stijl = 'font:inherit;padding:4px 14px;border-radius:5px;cursor:pointer;';
+  wis.style.cssText = `${stijl}border:1px solid #dc2626;background:#dc2626;color:#fff;`;
+  stop.style.cssText = `${stijl}border:1px solid var(--theme-border,#666);background:transparent;color:inherit;`;
+  el.append(tekst, wis, stop);
+  for (const e of ['pointerdown', 'mousedown', 'click', 'keydown']) el.addEventListener(e, (ev) => ev.stopPropagation());
+  document.body.appendChild(el);
+
+  const nieuw = () => merken(api).filter((a) => !eerder.has(a.id));
+  const huidig = () => { try { return api.getCurrentPage?.(); } catch { return undefined; } };
+  const ververs = () => {
+    const n = nieuw();
+    const hier = n.filter((a) => a.page === huidig()).length;
+    tekst.textContent = n.length
+      ? `${hier} area${hier === 1 ? '' : 's'} on this page${n.length > hier ? ` (${n.length - hier} on other pages)` : ''}. Drag more, or delete.`
+      : 'Drag boxes over what to remove from the sheet.';
+    wis.textContent = hier ? `Delete ${hier} area${hier === 1 ? '' : 's'}` : 'Delete';
+    wis.disabled = hier === 0;
+    wis.style.opacity = hier ? '1' : '.4';
+    stop.textContent = n.length ? 'Cancel' : 'Done';
+  };
+  balk = { el, eerder, klok: setInterval(ververs, 300) };
+  stop.addEventListener('click', () => stopGebieden(api, { wisNieuwe: true }));
+  wis.addEventListener('click', async () => {
+    const hier = nieuw().filter((a) => a.page === huidig());
+    if (!hier.length) return;
+    // White, so the sheet looks blank there, as if it was never drawn.
+    try {
+      api.applyAnnotationBatch(hier.map((a) => ({ op: 'update', id: a.id, changes: { overlayColor: '#ffffff' } })));
+      api.redrawAnnotations?.();
+    } catch (e) { console.warn('[seed43] delete areas:', e); }
+    const gelukt = await pasToe(api);
+    if (!gelukt) tekst.textContent = 'Press Apply on the Comment tab to remove the areas.';
+    else if (!nieuw().length) stopGebieden(api);
+  });
+  try { api.setTool('redaction'); } catch (e) { console.warn('[seed43] redaction tool:', e); }
+  ververs();
 }

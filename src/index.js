@@ -18,7 +18,7 @@ import { startStamps, bladVenster } from './stamps/index.js';
 import { startElementen, stopElementen, plaatsBracing } from './library/elements.js';
 import { openBibliotheek } from './library/window.js';
 import { openAbout, VERSIE } from './about.js';
-import { openWissen, sluitWissen } from './wissen.js';
+import { openWissen, sluitWissen, stopGebieden } from './wissen.js';
 import { autoLink, samenvatting } from './links/index.js';
 import * as melding from './links/melding.js';
 import { tipsAan, wisselTips } from './library/gids.js';
@@ -241,7 +241,7 @@ function bouwTab(api, aan) {
         onRun: () => bladVenster(api).catch((e) => alert(e.message || e)),
       }, {
         type: 'action', id: 'delete', label: { en: 'Delete', nl: 'Wissen' }, icon: ICOON_WISSEN, size: 'large',
-        title: { en: 'Delete items for good: the selection, this page or every page; sheets, stamps, elements, notes, links, markups. Nothing is hidden or covered, so they are not in the saved PDF. One undo step.', nl: 'Items volledig wissen: selectie, deze pagina of alle pagina\'s.' },
+        title: { en: 'Delete for good: draw areas over the sheet (title block, key) to remove what is on the page, or pick items by kind. Not hidden or covered. One undo step.', nl: 'Volledig wissen: gebieden of items.' },
         onRun: () => openWissen(api),
       }, {
         type: 'action', id: 'tips', label: { en: 'Tips', nl: 'Tips' }, icon: ICOON_TIPS, size: 'large',
@@ -275,6 +275,7 @@ function bouwTab(api, aan) {
 
 export async function deactivate(api) {
   sluitWissen();
+  stopGebieden(api);
   stopKoppeling();
   tab = null;
   verwijderLade();
