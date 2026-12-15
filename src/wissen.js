@@ -219,25 +219,33 @@ export async function achtergrond(api, page, doos) {
  */
 export async function pasBeschermd(api, page, doosjes, blijf = []) {
   const raakt = (d) => doosjes.some((r) => d.x < r.x + r.width + 0.5 && d.x + d.width > r.x - 0.5 && d.y < r.y + r.height + 0.5 && d.y + d.height > r.y - 0.5);
+  // Put aside by moving them far off the page and back: the same annotations, nothing deleted or re-made.
   let opzij = [];
   try {
     opzij = (api.getAnnotations?.() || []).filter((a) => {
       if (!a?.id || a.page !== page || a.type === 'redaction' || blijf.includes(a.id)) return false;
       const d = annotatieDoos(a);
       return !d || raakt(d);
-    }).map((a) => JSON.parse(JSON.stringify(a)));
+    }).map((a) => ({ id: a.id, x: a.x, sx: a.startX, ex: a.endX }));
   } catch { opzij = []; }
   if (opzij.length) {
-    try { api.applyAnnotationBatch(opzij.map((a) => ({ op: 'delete', id: a.id }))); } catch (e) { console.warn('[seed43] set aside:', e); opzij = []; }
+    try { api.applyAnnotationBatch(opzij.map((a) => ({ op: 'update', id: a.id, changes: { x: -20000, ...(Number.isFinite(a.sx) && Number.isFinite(a.ex) ? { startX: a.sx - 20000, endX: a.ex - 20000 } : {}) } }))); } catch (e) { console.warn('[seed43] set aside:', e); opzij = []; }
   }
   let gelukt = false;
   try { gelukt = await pasToe(api); } finally {
     if (opzij.length) {
       const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
-      await wacht(500);
-      try { await api.waitForPageAnnotations?.(page); } catch {}
-      try { api.applyAnnotationBatch(opzij.map((a) => ({ op: 'create', annotation: a }))); api.redrawAnnotations?.(); }
-      catch (e) { console.warn('[seed43] put back:', e); }
+      for (let poging = 0; poging < 6; poging++) {
+        await wacht(poging ? 500 : 800);
+        try { await api.waitForPageAnnotations?.(page); } catch {}
+        try {
+          const nu = new Map((api.getAnnotations?.() || []).map((a) => [a.id, a]));
+          const terug = opzij.filter((a) => nu.has(a.id) && nu.get(a.id).x !== a.x);
+          if (!terug.length) break;
+          api.applyAnnotationBatch(terug.map((a) => ({ op: 'update', id: a.id, changes: { x: a.x, ...(Number.isFinite(a.sx) && Number.isFinite(a.ex) ? { startX: a.sx, endX: a.ex } : {}) } })));
+          api.redrawAnnotations?.();
+        } catch (e) { console.warn('[seed43] put back:', e); }
+      }
     }
   }
   return gelukt;
