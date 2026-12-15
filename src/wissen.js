@@ -12,7 +12,7 @@
 // are not in the saved PDF either (name notes, links and all). One undo step.
 
 import { kandidaten, vlekken, streken, ruimer, ringKleur, annotatieDoos } from './wissen-kies.js';
-import { naarPagina, teken } from './library/overlay.js';
+import { startOverlay, naarPagina, teken } from './library/overlay.js';
 
 const SEED43_ELEMENTEN = ['seed43Section', 'seed43BoltGroup', 'seed43Member'];
 const STEMPEL = 'seed43Stamp';
@@ -344,6 +344,8 @@ const opp = (d) => Math.max(d.width, 0.5) * Math.max(d.height, 0.5);
 export function startKiezen(api) {
   stopKiezen();
   stopGebieden(api);
+  // The drawing layer for the box and outlines (it is otherwise only there while an element tool is on).
+  startOverlay(api);
   const el = document.createElement('div');
   el.id = 'seed43-wissen-kies';
   el.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:100000;display:flex;align-items:center;gap:10px;padding:8px 12px;'
