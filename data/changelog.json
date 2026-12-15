@@ -5,7 +5,8 @@
     "notes": {
       "New": [
         "Bracing: Layout choice \"Tag only (no length)\", \"Tag turned\" (180°), Line colour, Pattern (dashed, solid, dotted, dash dot, long dash) and Tag colour",
-        "Bracing: select several bracing lines and change their tag, layout, colour, pattern and offsets all at once"
+        "Bracing: select several bracing lines and change their tag, layout, colour, pattern and offsets all at once",
+        "Delete (ribbon, next to Sheet): remove items from the PDF for good, as if they were never there. Choose the selection, this page or every page, and which kinds: drawing sheets and memos, smart stamps, Seed43 elements, notes, links, other markups. Nothing is hidden or covered, so they are not in the saved PDF. One undo step"
       ]
     }
   },

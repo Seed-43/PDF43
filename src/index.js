@@ -18,6 +18,7 @@ import { startStamps, bladVenster } from './stamps/index.js';
 import { startElementen, stopElementen, plaatsBracing } from './library/elements.js';
 import { openBibliotheek } from './library/window.js';
 import { openAbout, VERSIE } from './about.js';
+import { openWissen, sluitWissen } from './wissen.js';
 import { autoLink, samenvatting } from './links/index.js';
 import * as melding from './links/melding.js';
 import { tipsAan, wisselTips } from './library/gids.js';
@@ -32,6 +33,7 @@ const ZICHTBAAR = 'seed43.ribbon';
 const ICOON_EIGENSCHAPPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M14 4v16"/><path d="M16.5 8h2"/><path d="M16.5 11h2"/><path d="M16.5 14h2"/></svg>';
 const ICOON_LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="7" r="3.5"/><path d="M3 7h7"/><circle cx="17.5" cy="17" r="3.5"/><path d="M14 17h7"/><path d="M9 10.5l5.5 3"/><path d="M12.5 14l2 -0.5 -0.6 -2"/></svg>';
 const ICOON_BLAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 15h9"/><path d="M12 15v4"/><path d="M16 15v4"/><path d="M12 17h9"/></svg>';
+const ICOON_WISSEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
 const ICOON_ABOUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></svg>';
 
 const ICOON_STEMPEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="9" rx="1.5"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/><path d="M6 15h12"/></svg>';
@@ -238,6 +240,10 @@ function bouwTab(api, aan) {
         title: { en: 'Add a drawing sheet or memo: to this page, to every page, or as a new PDF with as many pages as you need.', nl: 'Tekenblad of memo toevoegen: aan deze pagina, op alle bladzijden of als nieuwe PDF.' },
         onRun: () => bladVenster(api).catch((e) => alert(e.message || e)),
       }, {
+        type: 'action', id: 'delete', label: { en: 'Delete', nl: 'Wissen' }, icon: ICOON_WISSEN, size: 'large',
+        title: { en: 'Delete items for good: the selection, this page or every page; sheets, stamps, elements, notes, links, markups. Nothing is hidden or covered, so they are not in the saved PDF. One undo step.', nl: 'Items volledig wissen: selectie, deze pagina of alle pagina\'s.' },
+        onRun: () => openWissen(api),
+      }, {
         type: 'action', id: 'tips', label: { en: 'Tips', nl: 'Tips' }, icon: ICOON_TIPS, size: 'large',
         title: { en: 'Show or hide the Seed43 tips: the animated guides when placing or selecting, and the properties card. On again brings back the ones you ticked off.', nl: 'Seed43-tips tonen of verbergen.' },
         active: tipsAan(),
@@ -268,6 +274,7 @@ function bouwTab(api, aan) {
 }
 
 export async function deactivate(api) {
+  sluitWissen();
   stopKoppeling();
   tab = null;
   verwijderLade();
