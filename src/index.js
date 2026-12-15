@@ -18,7 +18,7 @@ import { startStamps, bladVenster } from './stamps/index.js';
 import { startElementen, stopElementen, plaatsBracing } from './library/elements.js';
 import { openBibliotheek } from './library/window.js';
 import { openAbout, VERSIE } from './about.js';
-import { openWissen, sluitWissen, stopGebieden } from './wissen.js';
+import { openWissen, sluitWissen, stopGebieden, stopKiezen } from './wissen.js';
 import { autoLink, samenvatting } from './links/index.js';
 import * as melding from './links/melding.js';
 import { tipsAan, wisselTips } from './library/gids.js';
@@ -276,6 +276,7 @@ function bouwTab(api, aan) {
 export async function deactivate(api) {
   sluitWissen();
   stopGebieden(api);
+  stopKiezen();
   stopKoppeling();
   tab = null;
   verwijderLade();

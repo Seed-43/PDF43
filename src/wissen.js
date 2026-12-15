@@ -1,14 +1,18 @@
 // Delete: remove PDF items for good, so they leave no trace.
 //
-// Two ways: draw AREAS over the page (the title block, a plan key, a stamp
+// Three ways: PICK a line of text or an arrow on the page and click to delete
+// just that; draw AREAS over the page (the title block, a plan key, a stamp
 // that is part of the sheet) and everything inside is removed from the page
 // itself, text, lines, images, with the app's own Apply Redactions (the
-// content is deleted, not covered); or pick ITEMS by kind (below).
+// content is deleted, not covered); or choose ITEMS by kind (below).
 //
 // Pick what to remove (Seed43 elements, stamps, drawing sheets and memos,
 // notes, links, other markups), and where (the selection, this page, every
 // page). Nothing is hidden or covered: the annotations are deleted, so they
 // are not in the saved PDF either (name notes, links and all). One undo step.
+
+import { tekstOp, vormOp, ruimer } from './wissen-kies.js';
+import { naarPagina, teken } from './library/overlay.js';
 
 const SEED43_ELEMENTEN = ['seed43Section', 'seed43BoltGroup', 'seed43Member'];
 const STEMPEL = 'seed43Stamp';
@@ -73,6 +77,7 @@ const CSS = `
 #${ID} .n{margin-left:auto;opacity:.6;font-variant-numeric:tabular-nums;}
 #${ID} .knoppen{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
 #${ID} button{font:inherit;padding:5px 16px;border-radius:5px;cursor:pointer;border:1px solid var(--theme-border,#666);background:transparent;color:inherit;}
+#${ID} button.kiezen{width:100%;margin-bottom:6px;border-color:#dc2626;color:#fca5a5;}
 #${ID} button.gebieden{width:100%;border-color:#dc2626;color:#fca5a5;}
 #${ID} button.wis{border-color:#dc2626;color:#fff;background:#dc2626;}
 #${ID} button.wis:disabled{opacity:.4;cursor:default;}
@@ -95,6 +100,9 @@ export function openWissen(api) {
   laag.id = ID;
   laag.innerHTML = `<div class="kaart" role="dialog" aria-modal="true"><h3>Delete</h3>
     <p class="uitleg">Removes the items from the PDF completely, as if they were never there: nothing is hidden or covered, and they are not in the saved file. One undo step.</p>
+    <h4>Text and arrows of the sheet</h4>
+    <p class="uitleg">Click a line of text or an arrow on the page to pick it, then delete the ones you picked.</p>
+    <button class="kiezen">Pick text and arrows...</button>
     <h4>Areas of the sheet</h4>
     <p class="uitleg">Draw boxes over what is part of the sheet, such as a title block or a key. Everything inside is removed from the page.</p>
     <button class="gebieden">Draw areas to delete...</button>
@@ -138,6 +146,7 @@ export function openWissen(api) {
   }
   laag.querySelector('.nee').addEventListener('click', sluitWissen);
   laag.querySelector('.gebieden').addEventListener('click', () => { sluitWissen(); startGebieden(api); });
+  laag.querySelector('.kiezen').addEventListener('click', () => { sluitWissen(); startKiezen(api); });
   laag.addEventListener('keydown', (e) => { if (e.key === 'Escape') sluitWissen(); });
   wis.addEventListener('click', () => {
     const lijst = kies();
@@ -164,6 +173,7 @@ const isMerk = (a) => a && a.type === 'redaction';
 const merken = (api) => { try { return (api.getAnnotations?.() || []).filter(isMerk); } catch { return []; } };
 
 export function stopGebieden(api, { wisNieuwe = false } = {}) {
+  stopKiezen();
   const b = balk;
   if (!b) return;
   balk = null;
@@ -239,4 +249,140 @@ export function startGebieden(api) {
   });
   try { api.setTool('redaction'); } catch (e) { console.warn('[seed43] redaction tool:', e); }
   ververs();
+}
+
+// ── Pick: click a line of text or an arrow on the page ──────────────────
+
+let kies = null;
+
+export function stopKiezen() {
+  const k = kies;
+  if (!k) return;
+  kies = null;
+  clearInterval(k.klok);
+  for (const e of k.luisteraars) document.removeEventListener(e[0], e[1], true);
+  k.el.remove();
+  try { teken(null); } catch {}
+}
+
+export function startKiezen(api) {
+  stopKiezen();
+  stopGebieden(api);
+  const el = document.createElement('div');
+  el.id = 'seed43-wissen-kies';
+  el.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:100000;display:flex;align-items:center;gap:10px;padding:8px 12px;'
+    + 'border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.4);background:var(--theme-surface,#2b2d31);color:var(--theme-text,#e8e8e8);'
+    + 'border:1px solid #dc2626;font:13px system-ui,Segoe UI,sans-serif;';
+  const tekst = document.createElement('span');
+  const wis = document.createElement('button');
+  const klaar = document.createElement('button');
+  const stijl = 'font:inherit;padding:4px 14px;border-radius:5px;cursor:pointer;';
+  wis.style.cssText = `${stijl}border:1px solid #dc2626;background:#dc2626;color:#fff;`;
+  klaar.style.cssText = `${stijl}border:1px solid var(--theme-border,#666);background:transparent;color:inherit;`;
+  klaar.textContent = 'Done';
+  el.append(tekst, wis, klaar);
+  for (const e of ['pointerdown', 'mousedown', 'click', 'keydown']) el.addEventListener(e, (ev) => ev.stopPropagation());
+  document.body.appendChild(el);
+
+  const k = { el, page: 0, inhoud: null, geladen: 0, gekozen: [], hover: null, melding: '', luisteraars: [] };
+  kies = k;
+  const ververs = () => {
+    const n = k.gekozen.length;
+    tekst.textContent = k.melding || (n ? `${n} picked. Click more, or delete. Click a picked one to unpick it.` : 'Click a line of text or an arrow on the sheet.');
+    wis.textContent = n ? `Delete ${n}` : 'Delete';
+    wis.disabled = n === 0;
+    wis.style.opacity = n ? '1' : '.4';
+  };
+  const teker = () => {
+    try {
+      if (!k.page) { teken(null); return; }
+      teken(k.page, (c, sc) => {
+        c.save();
+        c.lineWidth = 1.2 / sc;
+        for (const g of k.gekozen) {
+          c.fillStyle = 'rgba(220,38,38,.28)'; c.strokeStyle = '#dc2626';
+          c.fillRect(g.doos.x, g.doos.y, g.doos.width, g.doos.height);
+          c.strokeRect(g.doos.x, g.doos.y, g.doos.width, g.doos.height);
+        }
+        if (k.hover) {
+          c.strokeStyle = '#f59e0b'; c.setLineDash([3 / sc, 2 / sc]);
+          c.strokeRect(k.hover.doos.x, k.hover.doos.y, k.hover.doos.width, k.hover.doos.height);
+        }
+        c.restore();
+      });
+    } catch {}
+  };
+  // The page's text and lines; asked again when the page changes.
+  const laad = async (page) => {
+    if (k.page === page && k.inhoud) return;
+    k.page = page; k.inhoud = null; k.gekozen = []; k.hover = null;
+    const nr = ++k.geladen;
+    try {
+      const i = await api.readPageContent(page);
+      if (kies === k && nr === k.geladen) k.inhoud = i;
+    } catch (e) { k.melding = 'The page could not be read.'; console.warn('[seed43] pick:', e); }
+    ververs(); teker();
+  };
+  const onder = (e) => {
+    const p = naarPagina(e);
+    if (!p) return null;
+    if (p.page !== k.page) { laad(p.page); return { p, treffer: null }; }
+    if (!k.inhoud) return { p, treffer: null };
+    const t = tekstOp(k.inhoud.text, p.x, p.y, 1.5 / p.s);
+    if (t) return { p, treffer: { soort: 'text', doos: ruimer(t.doos, 0.8), naam: t.item.text } };
+    const v = vormOp(k.inhoud.edges, p.x, p.y, { marge: Math.max(1.5, 4 / p.s) });
+    if (v?.tegroot) return { p, treffer: null, tegroot: true };
+    if (v) return { p, treffer: { soort: 'shape', doos: ruimer(v.doos, 1) } };
+    return { p, treffer: null };
+  };
+  const bijBeweging = (e) => {
+    if (el.contains(e.target)) return;
+    const o = onder(e);
+    const nieuw = o?.treffer || null;
+    const oud = k.hover;
+    if ((nieuw?.doos.x ?? null) !== (oud?.doos.x ?? null) || (nieuw?.doos.y ?? null) !== (oud?.doos.y ?? null)) { k.hover = nieuw; teker(); }
+  };
+  const bijDruk = (e) => {
+    if (e.button !== 0 || el.contains(e.target)) return;
+    const o = onder(e);
+    if (!o) return;                       // not on the page: leave it to the app
+    e.stopPropagation(); e.preventDefault();
+    if (e.type !== 'pointerdown') return;
+    k.melding = '';
+    if (o.treffer) {
+      const i = k.gekozen.findIndex((g) => g.doos.x === o.treffer.doos.x && g.doos.y === o.treffer.doos.y);
+      if (i >= 0) k.gekozen.splice(i, 1); else k.gekozen.push(o.treffer);
+    } else if (o.tegroot) {
+      k.melding = 'That line is part of a larger drawing. Use "Draw areas" for it.';
+    }
+    ververs(); teker();
+  };
+  const stopAndere = (e) => { if (!el.contains(e.target) && naarPagina(e)) { e.stopPropagation(); e.preventDefault(); } };
+  k.luisteraars = [['pointermove', bijBeweging], ['pointerdown', bijDruk], ['mousedown', stopAndere], ['mouseup', stopAndere], ['click', stopAndere],
+    ['keydown', (e) => { if (e.key === 'Escape') stopKiezen(); }]];
+  for (const e of k.luisteraars) document.addEventListener(e[0], e[1], true);
+  k.klok = setInterval(() => {
+    let nu = 0; try { nu = api.getCurrentPage?.() || 0; } catch {}
+    if (nu && nu !== k.page) laad(nu);
+  }, 400);
+
+  klaar.addEventListener('click', stopKiezen);
+  wis.addEventListener('click', async () => {
+    if (!k.gekozen.length || !k.page) return;
+    const ops = k.gekozen.map((g, i) => ({ op: 'create', annotation: {
+      id: `s43-wis-${Date.now()}-${i}`, type: 'redaction', page: k.page,
+      x: g.doos.x, y: g.doos.y, width: g.doos.width, height: g.doos.height, overlayColor: '#ffffff' } }));
+    try { api.applyAnnotationBatch(ops); api.redrawAnnotations?.(); } catch (e) { console.warn('[seed43] pick delete:', e); k.melding = 'Could not mark them.'; ververs(); return; }
+    k.gekozen = []; k.hover = null; teker();
+    const gelukt = await pasToe(api);
+    if (!gelukt) { k.melding = 'Press Apply on the Comment tab to remove them.'; }
+    k.inhoud = null; k.page = 0;          // the page changed: read it again
+    ververs();
+    let nu = 0; try { nu = api.getCurrentPage?.() || 0; } catch {}
+    if (nu) laad(nu);
+  });
+  try { api.setTool('select'); } catch {}
+  ververs();
+  const nu = (() => { try { return api.getCurrentPage?.() || 0; } catch { return 0; } })();
+  if (nu) laad(nu);
 }
