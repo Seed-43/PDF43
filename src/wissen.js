@@ -101,7 +101,7 @@ export function openWissen(api) {
   laag.innerHTML = `<div class="kaart" role="dialog" aria-modal="true"><h3>Delete</h3>
     <p class="uitleg">Removes the items from the PDF completely, as if they were never there: nothing is hidden or covered, and they are not in the saved file. One undo step.</p>
     <h4>Pick on the sheet</h4>
-    <p class="uitleg">Click text, an arrow, a shape, a picture or a markup to pick it, then delete the ones you picked.</p>
+    <p class="uitleg">Click text, an arrow, a shape or a markup to pick it, or drag a box round anything (an arrow that touches other lines, say). Then delete what you picked.</p>
     <button class="kiezen">Pick things to delete...</button>
     <h4>Areas of the sheet</h4>
     <p class="uitleg">Draw boxes over what is part of the sheet, such as a title block or a key. Everything inside is removed from the page.</p>
@@ -288,7 +288,7 @@ export function startKiezen(api, { verplaats = false } = {}) {
   kies = k;
   const ververs = () => {
     const n = k.gekozen.length;
-    tekst.textContent = k.melding || (n ? `${n} picked. Click more, or delete. Click a picked one to unpick it.` : 'Click text, an arrow, a shape, a picture or a markup on the sheet.');
+    tekst.textContent = k.melding || (n ? `${n} picked. Click more, or delete. Click a picked one to unpick it.` : 'Click text, an arrow, a shape or a markup, or drag a box round what to delete.');
     wis.textContent = n ? `Delete ${n}` : 'Delete';
     wis.disabled = n === 0;
     wis.style.opacity = n ? '1' : '.4';
@@ -303,6 +303,10 @@ export function startKiezen(api, { verplaats = false } = {}) {
           c.fillStyle = 'rgba(220,38,38,.28)'; c.strokeStyle = '#dc2626';
           c.fillRect(g.doos.x, g.doos.y, g.doos.width, g.doos.height);
           c.strokeRect(g.doos.x, g.doos.y, g.doos.width, g.doos.height);
+        }
+        if (k.band) {
+          c.strokeStyle = '#dc2626'; c.setLineDash([4 / sc, 3 / sc]);
+          c.strokeRect(k.band.x, k.band.y, k.band.width, k.band.height);
         }
         if (k.hover) {
           c.strokeStyle = '#f59e0b'; c.setLineDash([3 / sc, 2 / sc]);
@@ -363,6 +367,14 @@ export function startKiezen(api, { verplaats = false } = {}) {
   };
   const bijBeweging = (e) => {
     if (el.contains(e.target)) return;
+    if (k.sleep) {
+      const q = naarPagina(e);
+      if (q && q.page === k.sleep.p.page) {
+        k.band = { x: Math.min(k.sleep.p.x, q.x), y: Math.min(k.sleep.p.y, q.y), width: Math.abs(q.x - k.sleep.p.x), height: Math.abs(q.y - k.sleep.p.y) };
+        k.hover = null; teker();
+      }
+      return;
+    }
     const o = onder(e);
     const nieuw = o?.treffer || null;
     const oud = k.hover;
@@ -374,11 +386,28 @@ export function startKiezen(api, { verplaats = false } = {}) {
     if (!o) return;                       // not on the page: leave it to the app
     e.stopPropagation(); e.preventDefault();
     if (e.type !== 'pointerdown') return;
+    k.sleep = { p: o.p, cx: e.clientX, cy: e.clientY, o };
+    k.band = null;
+  };
+  const bijLos = (e) => {
+    const sl = k.sleep;
+    if (!sl) return;
+    k.sleep = null;
+    const band = k.band;
+    k.band = null;
+    e.stopPropagation(); e.preventDefault();
     k.melding = '';
     const zet = (t) => {
       const i = k.gekozen.findIndex((g) => g.doos.x === t.doos.x && g.doos.y === t.doos.y);
       if (i >= 0) k.gekozen.splice(i, 1); else k.gekozen.push(t);
     };
+    // Dragged: everything inside the box is picked as one area.
+    if (Math.hypot(e.clientX - sl.cx, e.clientY - sl.cy) > 6 && band && band.width > 1 && band.height > 1) {
+      zet({ soort: 'area', doos: band });
+      ververs(); teker();
+      return;
+    }
+    const o = sl.o;
     if (o.treffer) zet(o.treffer);
     else {
       // Not text, not a small drawn shape: a picture or fill. Look at the page itself.
@@ -395,7 +424,7 @@ export function startKiezen(api, { verplaats = false } = {}) {
     ververs(); teker();
   };
   const stopAndere = (e) => { if (!el.contains(e.target) && naarPagina(e)) { e.stopPropagation(); e.preventDefault(); } };
-  k.luisteraars = [['pointermove', bijBeweging], ['pointerdown', bijDruk], ['mousedown', stopAndere], ['mouseup', stopAndere], ['click', stopAndere],
+  k.luisteraars = [['pointermove', bijBeweging], ['pointerdown', bijDruk], ['pointerup', bijLos], ['mousedown', stopAndere], ['mouseup', stopAndere], ['click', stopAndere],
     ['keydown', (e) => { if (e.key === 'Escape') stopKiezen(); }]];
   for (const e of k.luisteraars) document.addEventListener(e[0], e[1], true);
   k.klok = setInterval(() => {
