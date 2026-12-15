@@ -137,8 +137,8 @@ export function bracingTagVanaf(ann, x, y) {
 export function tekenBracing(ctx, ann) {
   if (!ann.element) return;
   const g = geometrie(ann);
-  ctx.save();
   const kleur = /^#[0-9a-f]{6}$/i.test(g.it.colour || '') ? g.it.colour : LIJN;
+  ctx.save();
   ctx.strokeStyle = kleur;
   ctx.lineWidth = 0.9;
   ctx.setLineDash([4, 2.5]);

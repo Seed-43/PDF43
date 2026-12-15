@@ -1,19 +1,25 @@
 [
   {
     "version": "26.12.16",
+    "date": "2026-12-16",
+    "notes": {
+      "New": [
+        "Bracing: select several bracing lines and change their tag, layout, colour, pattern and offsets all at once",
+        "Bracing: a round grip by the tag slides it along the line (snaps back to the middle near it); the \"Tag from end A\" box is gone",
+        "Bracing: Wrap after (characters) wraps a long tag onto several lines between words; a | in the tag always starts a new line",
+        "Bolt groups: the label can be moved with its own grip (an arrow points back at the bolts), hidden, put back, and given your own text, like steel. Label text is now an option on every element, including when several are selected"
+      ]
+    }
+  },
+  {
+    "version": "26.12.15",
     "date": "2026-12-15",
     "notes": {
       "New": [
-        "Bracing: Layout choice \"Tag only (no length)\", \"Tag turned\" (180°), Line colour, Pattern (dashed, solid, dotted, dash dot, long dash) and Tag colour",
-        "Bracing: select several bracing lines and change their tag, layout, colour, pattern and offsets all at once",
-        "Delete (ribbon, next to Sheet): remove things from the PDF for good, as if they were never there. Draw boxes over what is part of the sheet (a title block, a plan key) and everything inside is removed from the page itself, or choose the selection, this page or every page, and which kinds: drawing sheets and memos, smart stamps, Seed43 elements, notes, links, other markups. Nothing is hidden or covered, so they are not in the saved PDF. One undo step",
-        "Bracing: a round grip by the tag slides it along the line (snaps back to the middle near it); the \"Tag from end A\" box is gone",
-        "Bracing: Wrap after (characters) wraps a long tag onto several lines between words; a | in the tag always starts a new line",
-        "Delete: Pick in an area. Drag a box round part of the sheet and it is drawn. Everything in it (text, arrows and other drawn shapes, pictures and scanned linework, Seed43 elements and markups) becomes pickable as blue outlines: click the ones to delete, then delete just those, for good. Pictures are removed pixel for pixel, so what crosses them is kept",
-        "Move: move part of the sheet. Draw a box round lines, text or a title block with the vector snippet tool, press Move, then drag the copy to its new place. The old spot is cleared for good",
-        "Delete and Move: the cleared spot takes the colour of the sheet around it (pink room, yellow floor), not a white patch",
-        "Bolt groups: the label can be moved with its own grip (an arrow points back at the bolts), hidden, put back, and given your own text, like steel. Label text is now an option on every element (members, sections, bolts), including when several are selected",
-        "Delete and Move: other annotations are no longer lost when an area crosses their bounding box (a long diagonal or bracing line is put aside and put back around the apply). Pick in an area splits crossing lines in a picture into strokes, so an arrow can be picked without the door or wall it crosses"
+        "Edit PDF (Seed43 tab): edit the sheet itself at the line level. The Edit button turns it on and shows a bar at the top with Delete, Move and Close: hover shows a line or text, a click selects it, Shift adds, Ctrl toggles, a box selects several (left to right: what is inside, right to left: what it touches) and Alt+click takes one piece of a line. Delete takes the selection out of the PDF (Delete key); Move drags it to a new place (Shift keeps it straight, arrow keys nudge 1 pt, Shift+arrows 10 pt). Each change is one undo step. Needs an Open PDF Studio with page objects for plug-ins; until then the buttons are greyed out",
+        "Bracing: new Layout choice \"Tag only (no length)\"",
+        "Bracing: \"Tag turned\" turns the tag 180°",
+        "Bracing: Line colour, Pattern (dashed, solid, dotted, dash dot, long dash) and Tag colour (black or the same as the line)"
       ]
     }
   },

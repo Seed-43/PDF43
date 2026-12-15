@@ -128,6 +128,11 @@ export function ijk(e, x, y, page) {
   correctie = Math.hypot(dx, dy) > 1.5 ? { page: v.page, dx, dy, s: v.s } : null;
 }
 
+/** Screen placement of a page: { rect, s, ox, oy } (screen px = o + page pt × s), or null. */
+export function schermVlak(page) {
+  return gecorrigeerd(vlak(undefined, undefined, page));
+}
+
 /** Page point under a pointer event: { x, y, page, s } (s = screen px per page point), or null. */
 export function naarPagina(e) {
   const v = gecorrigeerd(vlak(e.clientX, e.clientY));
