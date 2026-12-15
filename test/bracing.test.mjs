@@ -13,3 +13,13 @@ test('tag stays on the line it is dragged along', () => {
   const x = bracingTagPunt({ ...ann(), element: { ...ann().element, item: { tag: 'JHD', fromEnd: 500 } } });
   assert.ok(Math.abs(x.x - 150) < 1e-6);
 });
+
+import { bracingBounds } from '../src/library/bracing.js';
+test('wrapping makes the label taller', () => {
+  const a = (item) => ({ startX: 0, startY: 0, endX: 300, endY: 0, element: { ptsPerMm: 0.1, item } });
+  const een = bracingBounds(a({ tag: 'BL1-H wall type with long text' }));
+  const wrap = bracingBounds(a({ tag: 'BL1-H wall type with long text', wrap: 10 }));
+  const hand = bracingBounds(a({ tag: 'BL1-H|wall type' }));
+  assert.ok(wrap.height > een.height);
+  assert.ok(hand.height > een.height);
+});

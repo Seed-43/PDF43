@@ -16,6 +16,8 @@
 //   colour       line colour (#rrggbb), empty = the standard blue
 //   pattern      dashed, solid, dotted, dashdot or long; empty = standard dashed
 //   tagColour    the tag in the line colour, else black
+//   wrap         wrap the tag after this many characters (0 = no wrapping);
+//                a | in the tag always starts a new line
 
 const PT_PER_PAPER_MM = 72 / 25.4;
 const LIJN = '#2563eb';
@@ -23,7 +25,7 @@ const TEKST = '#111111';
 const TEKST_PT = 7;
 
 export const BRACING_STANDAARD = { tag: 'JHD', wallOffset: 1, tagOffset: 1, both: false, flip: false, above: false, round05: false, fromEnd: 0,
-  tagOnly: false, turn: false, colour: '', pattern: '', tagColour: false };
+  tagOnly: false, turn: false, colour: '', pattern: '', tagColour: false, wrap: 0 };
 
 /** Line patterns offered in the form, and their canvas dash arrays. */
 export const BRACING_PATRONEN = [['', 'Standard'], ['dashed', 'Dashed'], ['solid', 'Solid'], ['dotted', 'Dotted'], ['dashdot', 'Dash dot'], ['long', 'Long dash']];
@@ -58,8 +60,7 @@ function geometrie(ann) {
   const sx = uy * f, sy = -ux * f;
   const wo = num(it.wallOffset, 1) * PT_PER_PAPER_MM;
   const to = num(it.tagOffset, 1) * PT_PER_PAPER_MM;
-  const regels = it.above && !it.tagOnly ? 2 : 1;
-  const tekstHoogte = regels * TEKST_PT * 1.15;
+  const tekstHoogte = tekstRegels(it, L / k).length * TEKST_PT * 1.15;
   return { el, it, k, ax, ay, bx, by, L, ux, uy, sx, sy, wo, to, tekstHoogte };
 }
 
@@ -73,19 +74,42 @@ export function bracingBounds(ann) {
   }
   // The tag text can be wider than a short line.
   const m = tekstMidden(g);
-  const halfBreed = Math.max(40, (labelTekst(g).join('').length * TEKST_PT * 0.3));
+  const halfBreed = Math.max(40, Math.max(...labelTekst(g).map((r) => r.length)) * TEKST_PT * 0.3);
   pts.push([m.x + g.ux * halfBreed, m.y + g.uy * halfBreed], [m.x - g.ux * halfBreed, m.y - g.uy * halfBreed]);
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   const x = Math.min(...xs), y = Math.min(...ys);
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
+/** The tag split into lines: at every | and, with a wrap width, between words. */
+function tagRegels(tag, breedte) {
+  const uit = [];
+  for (const stuk of String(tag || '').split('|')) {
+    const woorden = stuk.trim().split(/\s+/).filter(Boolean);
+    if (!woorden.length) { if (uit.length === 0 && stuk === '') uit.push(''); continue; }
+    if (!(breedte > 0)) { uit.push(woorden.join(' ')); continue; }
+    let regel = '';
+    for (const w of woorden) {
+      if (regel && (regel + ' ' + w).length > breedte) { uit.push(regel); regel = w; }
+      else regel = regel ? `${regel} ${w}` : w;
+    }
+    if (regel) uit.push(regel);
+  }
+  return uit.length ? uit : [''];
+}
+
+/** All the lines of the label for a bracing line of `lengteMm` real mm. */
+function tekstRegels(it, lengteMm) {
+  const lengte = bracingLengte(lengteMm, it.round05).tekst;
+  const tag = tagRegels(String(it.tag || '').trim(), num(it.wrap, 0));
+  if (it.tagOnly) return tag[0] === '' && tag.length === 1 ? ['Bracing'] : tag;
+  if (it.above) return [...tag, `(${lengte})`];
+  const laatste = tag[tag.length - 1];
+  return [...tag.slice(0, -1), laatste ? `${laatste} (${lengte})` : `(${lengte})`];
+}
+
 function labelTekst(g) {
-  const lengte = bracingLengte(g.L / g.k, g.it.round05).tekst;
-  const tag = String(g.it.tag || '').trim();
-  if (g.it.tagOnly) return [tag || 'Bracing'];
-  if (g.it.above) return [tag, `(${lengte})`];
-  return [tag ? `${tag} (${lengte})` : `(${lengte})`];
+  return tekstRegels(g.it, g.L / g.k);
 }
 
 function tekstMidden(g) {

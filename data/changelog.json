@@ -7,7 +7,8 @@
         "Bracing: Layout choice \"Tag only (no length)\", \"Tag turned\" (180°), Line colour, Pattern (dashed, solid, dotted, dash dot, long dash) and Tag colour",
         "Bracing: select several bracing lines and change their tag, layout, colour, pattern and offsets all at once",
         "Delete (ribbon, next to Sheet): remove things from the PDF for good, as if they were never there. Draw boxes over what is part of the sheet (a title block, a plan key) and everything inside is removed from the page itself, or choose the selection, this page or every page, and which kinds: drawing sheets and memos, smart stamps, Seed43 elements, notes, links, other markups. Nothing is hidden or covered, so they are not in the saved PDF. One undo step",
-        "Bracing: a round grip by the tag slides it along the line (snaps back to the middle near it); the \"Tag from end A\" box is gone"
+        "Bracing: a round grip by the tag slides it along the line (snaps back to the middle near it); the \"Tag from end A\" box is gone",
+        "Bracing: Wrap after (characters) wraps a long tag onto several lines between words; a | in the tag always starts a new line"
       ]
     }
   },
