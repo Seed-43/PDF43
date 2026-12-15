@@ -11,7 +11,7 @@
 // page). Nothing is hidden or covered: the annotations are deleted, so they
 // are not in the saved PDF either (name notes, links and all). One undo step.
 
-import { tekstOp, vormOp, ruimer, annotatieOp, vlekOp } from './wissen-kies.js';
+import { tekstOp, vormOp, ruimer, annotatieOp, vlekOp, ringKleur } from './wissen-kies.js';
 import { naarPagina, teken } from './library/overlay.js';
 
 const SEED43_ELEMENTEN = ['seed43Section', 'seed43BoltGroup', 'seed43Member'];
@@ -187,6 +187,29 @@ export function stopGebieden(api, { wisNieuwe = false } = {}) {
 }
 
 /** The app's Apply button lives on its Comment tab: open the tab, press it, come back. */
+/** The sheet's own background colour round a box on a page, or white. */
+export async function achtergrond(api, page, doos) {
+  try {
+    let info = api.getPageInfo?.(page); if (info?.then) info = await info;
+    const W = info?.width, H = info?.height;
+    if (!(W > 0 && H > 0)) return '#ffffff';
+    const pad = 4, sc = 2;
+    const rx = Math.max(0, Math.floor(doos.x - pad)), ry = Math.max(0, Math.floor(doos.y - pad));
+    const rw = Math.min(W - rx, Math.ceil(doos.width + 2 * pad)), rh = Math.min(H - ry, Math.ceil(doos.height + 2 * pad));
+    if (rw < 2 || rh < 2) return '#ffffff';
+    const tegel = await api.renderPageTile(page, { x: rx, y: ry, width: rw, height: rh }, { scale: sc });
+    const bmp = await createImageBitmap(tegel.blob);
+    const cv = document.createElement('canvas');
+    cv.width = bmp.width; cv.height = bmp.height;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+    cx.drawImage(bmp, 0, 0);
+    const d = cx.getImageData(0, 0, cv.width, cv.height);
+    return ringKleur(d.data, cv.width, cv.height,
+      { x: (doos.x - rx) * sc, y: (doos.y - ry) * sc, width: doos.width * sc, height: doos.height * sc }, 3);
+  } catch { return '#ffffff'; }
+}
+
 export async function pasToe(api) {
   const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
   const actief = document.querySelector('.ribbon-tab.active, .ribbon-tab[aria-selected="true"]');
@@ -238,9 +261,10 @@ export function startGebieden(api) {
   wis.addEventListener('click', async () => {
     const hier = nieuw().filter((a) => a.page === huidig());
     if (!hier.length) return;
-    // White, so the sheet looks blank there, as if it was never drawn.
+    // The sheet's own colour, so it looks blank there, as if it was never drawn.
     try {
-      api.applyAnnotationBatch(hier.map((a) => ({ op: 'update', id: a.id, changes: { overlayColor: '#ffffff' } })));
+      const kleuren = await Promise.all(hier.map((a) => achtergrond(api, a.page, { x: a.x, y: a.y, width: a.width, height: a.height })));
+      api.applyAnnotationBatch(hier.map((a, i) => ({ op: 'update', id: a.id, changes: { overlayColor: kleuren[i] } })));
       api.redrawAnnotations?.();
     } catch (e) { console.warn('[seed43] delete areas:', e); }
     const gelukt = await pasToe(api);
@@ -443,9 +467,10 @@ export function startKiezen(api, { verplaats = false } = {}) {
     }
     k.gekozen = []; k.hover = null; teker();
     if (pagina.length) {
+      const kleuren = await Promise.all(pagina.map((g) => achtergrond(api, k.page, g.doos)));
       const ops = pagina.map((g, i) => ({ op: 'create', annotation: {
         id: `s43-wis-${Date.now()}-${i}`, type: 'redaction', page: k.page,
-        x: g.doos.x, y: g.doos.y, width: g.doos.width, height: g.doos.height, overlayColor: '#ffffff' } }));
+        x: g.doos.x, y: g.doos.y, width: g.doos.width, height: g.doos.height, overlayColor: kleuren[i] } }));
       try { api.applyAnnotationBatch(ops); api.redrawAnnotations?.(); } catch (e) { console.warn('[seed43] pick delete:', e); k.melding = 'Could not mark them.'; ververs(); return; }
       const gelukt = await pasToe(api);
       if (!gelukt) { k.melding = 'Press Apply on the Comment tab to remove them.'; }

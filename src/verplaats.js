@@ -8,7 +8,7 @@
 // spot, selected, to drag where it goes. When done it is made part of the
 // page on the next save.
 
-import { pasToe } from './wissen.js';
+import { pasToe, achtergrond } from './wissen.js';
 
 const BALK = 'seed43-verplaats-balk';
 let balk = null;
@@ -105,11 +105,12 @@ export function openVerplaats(api) {
         return;
       }
       const sleutel = `s43-versch-${Date.now()}`;
+      const kleur = await achtergrond(api, nieuw.page || pagina, box);
       // The copy off the page while the original is removed, so the removal cannot touch it.
       api.applyAnnotationBatch([
         { op: 'update', id: nieuw.id, changes: { x: -3000, y: -3000 } },
         { op: 'create', annotation: { id: sleutel, type: 'redaction', page: nieuw.page || pagina,
-          x: box.x, y: box.y, width: box.width, height: box.height, overlayColor: '#ffffff' } },
+          x: box.x, y: box.y, width: box.width, height: box.height, overlayColor: kleur } },
       ]);
       api.redrawAnnotations?.();
       const gelukt = await pasToe(api);
