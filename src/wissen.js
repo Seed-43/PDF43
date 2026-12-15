@@ -11,7 +11,7 @@
 // page). Nothing is hidden or covered: the annotations are deleted, so they
 // are not in the saved PDF either (name notes, links and all). One undo step.
 
-import { tekstOp, vormOp, ruimer, annotatieOp, vlekOp, ringKleur } from './wissen-kies.js';
+import { kandidaten, vlekken, ruimer, ringKleur } from './wissen-kies.js';
 import { naarPagina, teken } from './library/overlay.js';
 
 const SEED43_ELEMENTEN = ['seed43Section', 'seed43BoltGroup', 'seed43Member'];
@@ -100,9 +100,9 @@ export function openWissen(api) {
   laag.id = ID;
   laag.innerHTML = `<div class="kaart" role="dialog" aria-modal="true"><h3>Delete</h3>
     <p class="uitleg">Removes the items from the PDF completely, as if they were never there: nothing is hidden or covered, and they are not in the saved file. One undo step.</p>
-    <h4>Pick on the sheet</h4>
-    <p class="uitleg">Click text, an arrow, a shape or a markup to pick it, or drag a box round anything (an arrow that touches other lines, say). Then delete what you picked.</p>
-    <button class="kiezen">Pick things to delete...</button>
+    <h4>Pick in an area</h4>
+    <p class="uitleg">Drag a box round part of the sheet. Everything in it can then be picked: click what to delete.</p>
+    <button class="kiezen">Pick in an area...</button>
     <h4>Areas of the sheet</h4>
     <p class="uitleg">Draw boxes over what is part of the sheet, such as a title block or a key. Everything inside is removed from the page.</p>
     <button class="gebieden">Draw areas to delete...</button>
@@ -275,7 +275,7 @@ export function startGebieden(api) {
   ververs();
 }
 
-// ── Pick: click a line of text or an arrow on the page ──────────────────
+// ── Pick: draw an area, then pick what in it to delete ───────────────────
 
 let kies = null;
 
@@ -289,79 +289,85 @@ export function stopKiezen() {
   try { teken(null); } catch {}
 }
 
-export function startKiezen(api, { verplaats = false } = {}) {
+const dos = (d, x, y, m = 0) => x >= d.x - m && x <= d.x + d.width + m && y >= d.y - m && y <= d.y + d.height + m;
+const opp = (d) => Math.max(d.width, 0.5) * Math.max(d.height, 0.5);
+
+export function startKiezen(api) {
   stopKiezen();
   stopGebieden(api);
   const el = document.createElement('div');
   el.id = 'seed43-wissen-kies';
   el.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:100000;display:flex;align-items:center;gap:10px;padding:8px 12px;'
     + 'border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.4);background:var(--theme-surface,#2b2d31);color:var(--theme-text,#e8e8e8);'
-    + 'border:1px solid #dc2626;font:13px system-ui,Segoe UI,sans-serif;';
+    + 'border:1px solid #dc2626;font:13px system-ui,Segoe UI,sans-serif;max-width:680px;';
   const tekst = document.createElement('span');
+  const nieuwGebied = document.createElement('button');
   const wis = document.createElement('button');
   const klaar = document.createElement('button');
-  const stijl = 'font:inherit;padding:4px 14px;border-radius:5px;cursor:pointer;';
+  const stijl = 'font:inherit;padding:4px 12px;border-radius:5px;cursor:pointer;';
   wis.style.cssText = `${stijl}border:1px solid #dc2626;background:#dc2626;color:#fff;`;
-  klaar.style.cssText = `${stijl}border:1px solid var(--theme-border,#666);background:transparent;color:inherit;`;
+  nieuwGebied.style.cssText = klaar.style.cssText = `${stijl}border:1px solid var(--theme-border,#666);background:transparent;color:inherit;`;
+  nieuwGebied.textContent = 'New area';
   klaar.textContent = 'Done';
-  el.append(tekst, wis, klaar);
+  el.append(tekst, nieuwGebied, wis, klaar);
   for (const e of ['pointerdown', 'mousedown', 'click', 'keydown']) el.addEventListener(e, (ev) => ev.stopPropagation());
   document.body.appendChild(el);
 
-  const k = { el, verplaats, page: 0, inhoud: null, geladen: 0, gekozen: [], hover: null, melding: '', luisteraars: [] };
+  const k = { el, page: 0, inhoud: null, geladen: 0, gebied: null, kand: [], gekozen: [], hover: null, band: null, sleep: null, melding: '', bezig: false, luisteraars: [] };
   kies = k;
   const ververs = () => {
     const n = k.gekozen.length;
-    tekst.textContent = k.melding || (n ? `${n} picked. Click more, or delete. Click a picked one to unpick it.` : 'Click text, an arrow, a shape or a markup, or drag a box round what to delete.');
+    tekst.textContent = k.melding
+      || (!k.gebied ? 'Drag a box round the part of the sheet to clean up.'
+        : !k.kand.length ? 'Nothing in that area. Drag another box.'
+          : `${k.kand.length} thing${k.kand.length === 1 ? '' : 's'} in the area. Click the ones to delete${n ? ` (${n} picked)` : ''}; click again to unpick.`);
     wis.textContent = n ? `Delete ${n}` : 'Delete';
     wis.disabled = n === 0;
     wis.style.opacity = n ? '1' : '.4';
+    nieuwGebied.style.display = k.gebied ? '' : 'none';
   };
   const teker = () => {
     try {
       if (!k.page) { teken(null); return; }
       teken(k.page, (c, sc) => {
         c.save();
-        c.lineWidth = 1.2 / sc;
-        for (const g of k.gekozen) {
-          c.fillStyle = 'rgba(220,38,38,.28)'; c.strokeStyle = '#dc2626';
-          c.fillRect(g.doos.x, g.doos.y, g.doos.width, g.doos.height);
-          c.strokeRect(g.doos.x, g.doos.y, g.doos.width, g.doos.height);
+        c.lineWidth = 1 / sc;
+        if (k.gebied) { c.strokeStyle = '#dc2626'; c.setLineDash([4 / sc, 3 / sc]); c.strokeRect(k.gebied.x, k.gebied.y, k.gebied.width, k.gebied.height); c.setLineDash([]); }
+        for (const d of k.kand) {
+          const gek = k.gekozen.includes(d);
+          c.strokeStyle = gek ? '#dc2626' : 'rgba(59,130,246,.9)';
+          c.fillStyle = gek ? 'rgba(220,38,38,.3)' : 'rgba(59,130,246,.08)';
+          c.fillRect(d.doos.x, d.doos.y, d.doos.width, d.doos.height);
+          c.strokeRect(d.doos.x, d.doos.y, d.doos.width, d.doos.height);
         }
-        if (k.band) {
-          c.strokeStyle = '#dc2626'; c.setLineDash([4 / sc, 3 / sc]);
-          c.strokeRect(k.band.x, k.band.y, k.band.width, k.band.height);
-        }
-        if (k.hover) {
-          c.strokeStyle = '#f59e0b'; c.setLineDash([3 / sc, 2 / sc]);
-          c.strokeRect(k.hover.doos.x, k.hover.doos.y, k.hover.doos.width, k.hover.doos.height);
-        }
+        if (k.hover) { c.strokeStyle = '#f59e0b'; c.lineWidth = 1.6 / sc; c.strokeRect(k.hover.doos.x, k.hover.doos.y, k.hover.doos.width, k.hover.doos.height); }
+        if (k.band) { c.strokeStyle = '#dc2626'; c.setLineDash([4 / sc, 3 / sc]); c.strokeRect(k.band.x, k.band.y, k.band.width, k.band.height); }
         c.restore();
       });
     } catch {}
   };
-  // The page's text and lines; asked again when the page changes.
+  const leegGebied = () => { k.gebied = null; k.kand = []; k.gekozen = []; k.hover = null; k.melding = ''; ververs(); teker(); };
   const laad = async (page) => {
     if (k.page === page && k.inhoud) return;
-    k.page = page; k.inhoud = null; k.gekozen = []; k.hover = null;
+    k.page = page; k.inhoud = null; leegGebied();
     const nr = ++k.geladen;
     try {
       const i = await api.readPageContent(page);
       if (kies === k && nr === k.geladen) k.inhoud = i;
-    } catch (e) { k.melding = 'The page could not be read.'; console.warn('[seed43] pick:', e); }
-    ververs(); teker();
+    } catch (e) { k.inhoud = { text: [], edges: [] }; console.warn('[seed43] pick:', e); }
   };
-  const alleAnn = () => { try { return api.getAnnotations?.() || []; } catch { return []; } };
-  // Anything that is not text or joined lines (a picture, a logo, a filled shape):
-  // look at the page itself around the click and take the ink that hangs together.
-  const uitBeeld = async (p) => {
+
+  // The pieces of ink in the area, from the page itself (pictures and scanned sheets).
+  const inkt = async (box) => {
     let info = null;
-    try { info = api.getPageInfo?.(p.page); if (info?.then) info = await info; } catch {}
+    try { info = api.getPageInfo?.(k.page); if (info?.then) info = await info; } catch {}
     const W = info?.width, H = info?.height;
-    if (!(W > 0 && H > 0)) return null;
-    const zijde = Math.min(360, W, H), sc = 2;
-    const rx = Math.min(Math.max(0, p.x - zijde / 2), W - zijde), ry = Math.min(Math.max(0, p.y - zijde / 2), H - zijde);
-    const tegel = await api.renderPageTile(p.page, { x: rx, y: ry, width: zijde, height: zijde }, { scale: sc });
+    if (!(W > 0 && H > 0)) return [];
+    const x = Math.max(0, box.x), y = Math.max(0, box.y);
+    const w = Math.min(W - x, box.width), h = Math.min(H - y, box.height);
+    if (w < 2 || h < 2) return [];
+    const sc = Math.min(2, Math.sqrt(3_500_000 / (w * h)));
+    const tegel = await api.renderPageTile(k.page, { x, y, width: w, height: h }, { scale: sc });
     const bmp = await createImageBitmap(tegel.blob);
     const cv = document.createElement('canvas');
     cv.width = bmp.width; cv.height = bmp.height;
@@ -369,48 +375,55 @@ export function startKiezen(api, { verplaats = false } = {}) {
     cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
     cx.drawImage(bmp, 0, 0);
     const d = cx.getImageData(0, 0, cv.width, cv.height);
-    const r = vlekOp(d.data, cv.width, cv.height, (p.x - rx) * sc, (p.y - ry) * sc, { gap: 4 });
-    if (!r || r.tegroot) return r;
-    return { doos: ruimer({ x: rx + r.doos.x / sc, y: ry + r.doos.y / sc, width: r.doos.width / sc, height: r.doos.height / sc }, 0.8) };
+    const f = cv.width / w;
+    return vlekken(d.data, cv.width, cv.height, { gap: Math.round(2.5 * f) }).map((v) => ({
+      soort: 'picture',
+      doos: { x: x + v.doos.x / f, y: y + v.doos.y / f, width: v.doos.width / f, height: v.doos.height / f },
+      rects: v.rects && v.rects.map((r) => ({ x: x + (r.x - 1) / f, y: y + (r.y - 1) / f, width: (r.w + 2) / f, height: (r.h + 2) / f })),
+    }));
   };
-  const onder = (e) => {
-    const p = naarPagina(e);
-    if (!p) return null;
-    if (p.page !== k.page) { laad(p.page); return { p, treffer: null }; }
-    if (!k.inhoud) return { p, treffer: null };
-    if (!k.verplaats) {
-      const an = annotatieOp(alleAnn(), p.page, p.x, p.y, Math.max(1.5, 3 / p.s));
-      if (an) return { p, treffer: { soort: 'annotation', id: an.annotation.id, locked: !!an.annotation.locked, doos: an.doos } };
-    }
-    const t = tekstOp(k.inhoud.text, p.x, p.y, 1.5 / p.s);
-    if (t) return { p, treffer: { soort: 'text', doos: ruimer(t.doos, 0.8), naam: t.item.text } };
-    const v = vormOp(k.inhoud.edges, p.x, p.y, { marge: Math.max(1.5, 4 / p.s) });
-    if (v?.tegroot) return { p, treffer: null, tegroot: true };
-    if (v) return { p, treffer: { soort: 'shape', doos: ruimer(v.doos, 1) } };
-    return { p, treffer: null };
+  const zetGebied = async (box) => {
+    k.gebied = box; k.kand = []; k.gekozen = []; k.hover = null; k.melding = 'Looking...'; ververs(); teker();
+    try {
+      const alle = (() => { try { return api.getAnnotations?.() || []; } catch { return []; } })();
+      const c = kandidaten(box, { text: k.inhoud?.text, edges: k.inhoud?.edges, anns: alle, page: k.page });
+      let pic = [];
+      try { pic = await inkt(box); } catch (e) { console.warn('[seed43] pick ink:', e); }
+      // Ink already found as text or a drawn shape is not offered twice.
+      for (const p of pic) {
+        const dek = c.some((d) => d.soort !== 'annotation' && opp(p.doos) <= 1.3 * opp(d.doos) && p.doos.x >= d.doos.x - 1.5 && p.doos.y >= d.doos.y - 1.5
+          && p.doos.x + p.doos.width <= d.doos.x + d.doos.width + 1.5 && p.doos.y + p.doos.height <= d.doos.y + d.doos.height + 1.5);
+        if (!dek) c.push(p);
+      }
+      if (kies !== k) return;
+      k.kand = c;
+    } catch (e) { console.warn('[seed43] pick area:', e); }
+    k.melding = ''; ververs(); teker();
+  };
+
+  const onder = (p) => {
+    let best = null;
+    for (const d of k.kand) if (dos(d.doos, p.x, p.y, Math.max(0.8, 2 / p.s)) && (!best || opp(d.doos) < opp(best.doos))) best = d;
+    return best;
   };
   const bijBeweging = (e) => {
     if (el.contains(e.target)) return;
+    const q = naarPagina(e);
     if (k.sleep) {
-      const q = naarPagina(e);
-      if (q && q.page === k.sleep.p.page) {
-        k.band = { x: Math.min(k.sleep.p.x, q.x), y: Math.min(k.sleep.p.y, q.y), width: Math.abs(q.x - k.sleep.p.x), height: Math.abs(q.y - k.sleep.p.y) };
-        k.hover = null; teker();
-      }
+      if (q && q.page === k.sleep.p.page) { k.band = { x: Math.min(k.sleep.p.x, q.x), y: Math.min(k.sleep.p.y, q.y), width: Math.abs(q.x - k.sleep.p.x), height: Math.abs(q.y - k.sleep.p.y) }; k.hover = null; teker(); }
       return;
     }
-    const o = onder(e);
-    const nieuw = o?.treffer || null;
-    const oud = k.hover;
-    if ((nieuw?.doos.x ?? null) !== (oud?.doos.x ?? null) || (nieuw?.doos.y ?? null) !== (oud?.doos.y ?? null)) { k.hover = nieuw; teker(); }
+    const nieuw = q && q.page === k.page ? onder(q) : null;
+    if (nieuw !== k.hover) { k.hover = nieuw; teker(); }
   };
   const bijDruk = (e) => {
     if (e.button !== 0 || el.contains(e.target)) return;
-    const o = onder(e);
-    if (!o) return;                       // not on the page: leave it to the app
+    const p = naarPagina(e);
+    if (!p) return;
     e.stopPropagation(); e.preventDefault();
     if (e.type !== 'pointerdown') return;
-    k.sleep = { p: o.p, cx: e.clientX, cy: e.clientY, o };
+    if (p.page !== k.page) { laad(p.page); return; }
+    k.sleep = { p, cx: e.clientX, cy: e.clientY };
     k.band = null;
   };
   const bijLos = (e) => {
@@ -420,42 +433,29 @@ export function startKiezen(api, { verplaats = false } = {}) {
     const band = k.band;
     k.band = null;
     e.stopPropagation(); e.preventDefault();
+    if (Math.hypot(e.clientX - sl.cx, e.clientY - sl.cy) > 6 && band && band.width > 2 && band.height > 2) {
+      if (!k.inhoud) { k.melding = 'Reading the page... try again.'; ververs(); return; }
+      zetGebied(band);
+      return;
+    }
+    // A click: pick or unpick what is under it.
+    const d = onder(sl.p);
+    if (!d) { k.melding = k.gebied ? 'Click inside a blue outline, or draw a new area.' : ''; ververs(); teker(); return; }
     k.melding = '';
-    const zet = (t) => {
-      const i = k.gekozen.findIndex((g) => g.doos.x === t.doos.x && g.doos.y === t.doos.y);
-      if (i >= 0) k.gekozen.splice(i, 1); else k.gekozen.push(t);
-    };
-    // Dragged: everything inside the box is picked as one area.
-    if (Math.hypot(e.clientX - sl.cx, e.clientY - sl.cy) > 6 && band && band.width > 1 && band.height > 1) {
-      zet({ soort: 'area', doos: band });
-      ververs(); teker();
-      return;
-    }
-    const o = sl.o;
-    if (o.treffer) zet(o.treffer);
-    else {
-      // Not text, not a small drawn shape: a picture or fill. Look at the page itself.
-      k.melding = 'Looking...'; ververs();
-      uitBeeld(o.p).then((r) => {
-        if (kies !== k) return;
-        k.melding = '';
-        if (r?.doos) zet({ soort: 'picture', doos: r.doos });
-        else k.melding = r?.tegroot ? 'That is part of a larger drawing. Use "Draw areas" for it.' : 'Nothing found there.';
-        ververs(); teker();
-      }).catch((err) => { console.warn('[seed43] pick picture:', err); k.melding = 'Could not read the page there.'; ververs(); });
-      return;
-    }
+    const i = k.gekozen.indexOf(d);
+    if (i >= 0) k.gekozen.splice(i, 1); else k.gekozen.push(d);
     ververs(); teker();
   };
   const stopAndere = (e) => { if (!el.contains(e.target) && naarPagina(e)) { e.stopPropagation(); e.preventDefault(); } };
   k.luisteraars = [['pointermove', bijBeweging], ['pointerdown', bijDruk], ['pointerup', bijLos], ['mousedown', stopAndere], ['mouseup', stopAndere], ['click', stopAndere],
-    ['keydown', (e) => { if (e.key === 'Escape') stopKiezen(); }]];
+    ['keydown', (e) => { if (e.key === 'Escape') { if (k.gebied) leegGebied(); else stopKiezen(); } }]];
   for (const e of k.luisteraars) document.addEventListener(e[0], e[1], true);
   k.klok = setInterval(() => {
     let nu = 0; try { nu = api.getCurrentPage?.() || 0; } catch {}
     if (nu && nu !== k.page) laad(nu);
   }, 400);
 
+  nieuwGebied.addEventListener('click', leegGebied);
   klaar.addEventListener('click', stopKiezen);
   wis.addEventListener('click', async () => {
     if (!k.gekozen.length || !k.page) return;
@@ -465,20 +465,25 @@ export function startKiezen(api, { verplaats = false } = {}) {
       try { api.applyAnnotationBatch(wisOps(ann.map((g) => ({ id: g.id, locked: g.locked })))); api.redrawAnnotations?.(); }
       catch (e) { console.warn('[seed43] pick delete:', e); k.melding = 'Could not delete them.'; ververs(); return; }
     }
-    k.gekozen = []; k.hover = null; teker();
+    const gebied = k.gebied;
+    k.gekozen = []; k.kand = []; k.hover = null; teker();
     if (pagina.length) {
-      const kleuren = await Promise.all(pagina.map((g) => achtergrond(api, k.page, g.doos)));
-      const ops = pagina.map((g, i) => ({ op: 'create', annotation: {
+      // Pictures go pixel for pixel (the rectangles of their ink); text and shapes by their box.
+      const stukken = [];
+      for (const g of pagina) for (const r of (g.rects || [g.doos])) stukken.push({ doos: r, bron: g });
+      const kleuren = await Promise.all(stukken.map((st) => achtergrond(api, k.page, st.doos)));
+      const ops = stukken.map((st, i) => ({ op: 'create', annotation: {
         id: `s43-wis-${Date.now()}-${i}`, type: 'redaction', page: k.page,
-        x: g.doos.x, y: g.doos.y, width: g.doos.width, height: g.doos.height, overlayColor: kleuren[i] } }));
+        x: st.doos.x, y: st.doos.y, width: st.doos.width, height: st.doos.height, overlayColor: kleuren[i] } }));
       try { api.applyAnnotationBatch(ops); api.redrawAnnotations?.(); } catch (e) { console.warn('[seed43] pick delete:', e); k.melding = 'Could not mark them.'; ververs(); return; }
       const gelukt = await pasToe(api);
       if (!gelukt) { k.melding = 'Press Apply on the Comment tab to remove them.'; }
     }
-    k.inhoud = null; k.page = 0;          // the page changed: read it again
-    ververs();
+    // The page changed: read it again and offer what is left in the same area.
+    k.inhoud = null; k.page = 0;
     let nu = 0; try { nu = api.getCurrentPage?.() || 0; } catch {}
-    if (nu) laad(nu);
+    if (nu) { await laad(nu); if (gebied && kies === k) zetGebied(gebied); }
+    ververs();
   });
   try { api.setTool('select'); } catch {}
   ververs();

@@ -76,3 +76,27 @@ test('paper colour around a box', () => {
   assert.equal(ringKleur(d, w, h, { x: 8, y: 8, width: 4, height: 4 }), '#fce6e8');
   assert.equal(ringKleur(new Uint8ClampedArray(16), 2, 2, { x: 0, y: 0, width: 2, height: 2 }), '#ffffff');
 });
+
+import { kandidaten, vlekken } from '../src/wissen-kies.js';
+test('candidates inside an area', () => {
+  const box = { x: 0, y: 0, width: 100, height: 100 };
+  const text = [t(10, 50, 30, 8, 'NOTE'), t(300, 50, 30, 8, 'FAR')];
+  const edges = [
+    { x1: 10, y1: 10, x2: 40, y2: 10 }, { x1: 40, y1: 10, x2: 34, y2: 13 },      // an arrow
+    { x1: 60, y1: 60, x2: 90, y2: 60 },                                           // a line
+    { x1: 90, y1: 90, x2: 400, y2: 90 },                                          // runs out of the area
+  ];
+  const anns = [{ id: 'm', page: 1, type: 'textbox', x: 5, y: 70, width: 20, height: 10 }, { id: 'o', page: 2, type: 'box', x: 5, y: 70, width: 20, height: 10 }];
+  const k = kandidaten(box, { text, edges, anns, page: 1 });
+  assert.equal(k.filter((c) => c.soort === 'text').length, 1);
+  assert.equal(k.filter((c) => c.soort === 'shape').length, 2);
+  assert.equal(k.filter((c) => c.soort === 'annotation').map((c) => c.id).join(), 'm');
+});
+test('ink pieces with exact rectangles', () => {
+  const d = vlak(60, 60, [[10, 10, 30, 11], [10, 12, 11, 25], [45, 45, 50, 50]]);   // an L and a square
+  const v = vlekken(d, 60, 60, { gap: 2 });
+  assert.equal(v.length, 2);
+  const l = v.find((x) => x.doos.x === 10);
+  assert.deepEqual(l.doos, { x: 10, y: 10, width: 21, height: 16 });
+  assert.equal(l.rects.reduce((s, r) => s + r.w * r.h, 0), l.pixels);
+});
