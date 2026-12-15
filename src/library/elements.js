@@ -1266,8 +1266,51 @@ function meervoudPaneel(api, anns, opnieuw) {
     if (n > 0) pas((x) => { x.ptsPerMm = PT_PER_PAPER_MM / n; x.scaleText = `1:${n}`; });
   });
   veld(el, 'Scale 1:', schaal);
+  if (!anns.every((a) => a.element.shape === 'bracing')) {
   veld(el, 'Label', gedeeld(anns.map((a) => (a.element.label === false ? '0' : '1')), [['1', 'Show'], ['0', 'Hide']],
     (v) => pas((x) => { x.label = v === '1'; })));
+  }
+
+  // Bracing lines: their tag settings, for all selected bracing lines at once.
+  const brLijnen = anns.filter((a) => a.type === LID && a.element.shape === 'bracing');
+  if (brLijnen.length) {
+    const itemsBr = brLijnen.map((a) => ({ ...BRACING_STANDAARD, ...(a.element.item || {}) }));
+    // Only the bracing lines change; anything else selected is left alone.
+    const brPas = (wijzig) => pas((x) => {
+      if (x.shape !== 'bracing') return;
+      x.item = { ...BRACING_STANDAARD, ...x.item };
+      wijzig(x.item);
+      x.item.name = x.item.tag || 'Bracing';
+      laatsteBracing = { ...x.item };
+    });
+    const gelijk = (f) => itemsBr.every((i) => f(i) === f(itemsBr[0]));
+    groep(el, `Bracing (${brLijnen.length})`);
+    const tag = document.createElement('input');
+    tag.setAttribute('list', 'seed43-bracing-codes');
+    tag.style.cssText = 'width:100%;box-sizing:border-box;';
+    if (gelijk((i) => i.tag || '')) tag.value = itemsBr[0].tag || ''; else tag.placeholder = 'Mixed';
+    if (!document.getElementById('seed43-bracing-codes')) {
+      const dl = document.createElement('datalist'); dl.id = 'seed43-bracing-codes';
+      for (const c of BRACING_CODES) { const o = document.createElement('option'); o.value = c; dl.appendChild(o); }
+      document.body.appendChild(dl);
+    }
+    tag.addEventListener('change', () => { const v = tag.value.trim(); if (v) brPas((i) => { i.tag = v; }); });
+    veld(el, 'Tag', tag);
+    const ja = (f) => (f ? '1' : '0');
+    veld(el, 'Round down to', gedeeld(itemsBr.map((i) => ja(i.round05)), [['0', '0.01 m'], ['1', '0.05 m']], (v) => brPas((i) => { i.round05 = v === '1'; })));
+    veld(el, 'Layout', gedeeld(itemsBr.map((i) => ja(i.above)), [['0', 'TAG (2.81m)'], ['1', 'Tag above length']], (v) => brPas((i) => { i.above = v === '1'; })));
+    veld(el, 'Side', gedeeld(itemsBr.map((i) => ja(i.flip)), [['0', 'Normal'], ['1', 'Flipped']], (v) => brPas((i) => { i.flip = v === '1'; })));
+    veld(el, 'Both sides', gedeeld(itemsBr.map((i) => ja(i.both)), [['0', 'No'], ['1', 'Yes (line each side)']], (v) => brPas((i) => { i.both = v === '1'; })));
+    const getalGedeeld = (sleutel, stap, wijzig) => {
+      const w = itemsBr.map((i) => i[sleutel] ?? 0);
+      const inp = getal(w.every((v) => v === w[0]) ? w[0] : '', wijzig, stap);
+      if (!w.every((v) => v === w[0])) inp.placeholder = 'Mixed';
+      return inp;
+    };
+    veld(el, 'Wall offset (paper mm)', getalGedeeld('wallOffset', 0.5, (n) => brPas((i) => { i.wallOffset = n; })));
+    veld(el, 'Tag offset (paper mm)', getalGedeeld('tagOffset', 0.5, (n) => brPas((i) => { i.tagOffset = n; })));
+    veld(el, 'Tag from end A (mm, 0 = middle)', getalGedeeld('fromEnd', 50, (n) => brPas((i) => { i.fromEnd = Math.max(0, n); })));
+  }
 
   const vlak = anns.every((a) => a.type === SECTIE || a.type === BOUTEN);
   if (vlak) {
@@ -1290,7 +1333,7 @@ function meervoudPaneel(api, anns, opnieuw) {
       [1, 2, 3, 4, 5, 6].map((n) => [String(n), n === 1 ? 'Single' : `${n} side by side (${n}/)`]),
       (v) => pas((x) => { metAantal(x, Number(v)); })));
   }
-  if (anns.every((a) => a.type !== BOUTEN)) {
+  if (anns.every((a) => a.type !== BOUTEN && a.element.shape !== 'bracing')) {
     const teksten = anns.map((a) => a.element.labelTekst || '');
     const eigen = document.createElement('input');
     eigen.type = 'text';
