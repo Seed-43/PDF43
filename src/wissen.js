@@ -260,6 +260,12 @@ export async function pasToe(api) {
   for (let i = 0; i < 30 && !(knop = document.getElementById('btn-apply-redactions')); i++) await wacht(50);
   if (!knop) return false;
   knop.click();
+  // The app applies and shows its own message ("N redaction areas applied"): close it, it blocks the sheet.
+  for (let i = 0; i < 60; i++) {
+    await wacht(100);
+    const ok = document.querySelector('.message-dialog-overlay .pref-btn-primary, .message-dialog .pref-btn-primary');
+    if (ok) { ok.click(); break; }
+  }
   // The app asks to confirm, applies, and shows its own message.
   if (actief && actief !== comment) { await wacht(400); try { actief.click(); } catch {} }
   return true;
@@ -330,6 +336,8 @@ export function stopKiezen() {
   try { teken(null); } catch {}
 }
 
+// A click on one of the app's own dialogs is never ours (the page lies under it).
+const opDialoog = (e) => !!e.target?.closest?.('.modal-overlay, [role="dialog"]');
 const dos = (d, x, y, m = 0) => x >= d.x - m && x <= d.x + d.width + m && y >= d.y - m && y <= d.y + d.height + m;
 const opp = (d) => Math.max(d.width, 0.5) * Math.max(d.height, 0.5);
 
@@ -459,7 +467,7 @@ export function startKiezen(api) {
     return best;
   };
   const bijBeweging = (e) => {
-    if (el.contains(e.target)) return;
+    if (el.contains(e.target) || opDialoog(e)) return;
     const q = naarPagina(e);
     if (k.sleep) {
       if (q && q.page === k.sleep.p.page) { k.band = { x: Math.min(k.sleep.p.x, q.x), y: Math.min(k.sleep.p.y, q.y), width: Math.abs(q.x - k.sleep.p.x), height: Math.abs(q.y - k.sleep.p.y) }; k.hover = null; teker(); }
@@ -469,7 +477,7 @@ export function startKiezen(api) {
     if (nieuw !== k.hover) { k.hover = nieuw; teker(); }
   };
   const bijDruk = (e) => {
-    if (e.button !== 0 || el.contains(e.target)) return;
+    if (e.button !== 0 || el.contains(e.target) || opDialoog(e)) return;
     const p = naarPagina(e);
     if (!p) return;
     e.stopPropagation(); e.preventDefault();
@@ -480,7 +488,7 @@ export function startKiezen(api) {
   };
   const bijLos = (e) => {
     const sl = k.sleep;
-    if (!sl) return;
+    if (!sl || opDialoog(e)) { if (sl) k.sleep = null; return; }
     k.sleep = null;
     const band = k.band;
     k.band = null;
@@ -498,7 +506,7 @@ export function startKiezen(api) {
     if (i >= 0) k.gekozen.splice(i, 1); else k.gekozen.push(d);
     ververs(); teker();
   };
-  const stopAndere = (e) => { if (!el.contains(e.target) && naarPagina(e)) { e.stopPropagation(); e.preventDefault(); } };
+  const stopAndere = (e) => { if (!el.contains(e.target) && !opDialoog(e) && naarPagina(e)) { e.stopPropagation(); e.preventDefault(); } };
   k.luisteraars = [['pointermove', bijBeweging], ['pointerdown', bijDruk], ['pointerup', bijLos], ['mousedown', stopAndere], ['mouseup', stopAndere], ['click', stopAndere],
     ['keydown', (e) => { if (e.key === 'Escape') { if (k.gebied) leegGebied(); else stopKiezen(); } }]];
   for (const e of k.luisteraars) document.addEventListener(e[0], e[1], true);
