@@ -13,6 +13,7 @@
 //            checked against the library's edge distance and pitch
 
 import { wachtOpPaginas } from './wacht.js';
+import { bewaakDubbeleIds } from './dubbel.js';
 import { hertekenOveral } from './herteken.js';
 import { registreerOcr, stopOcr } from './ocr/engine.js';
 import { startStamps, bladVenster } from './stamps/index.js';
@@ -95,8 +96,10 @@ function webStandaard() {
 // The web build has no Paddle OCR (21 November 2026): the engine is not even bundled (build.mjs).
 const tools = () => (WEB ? TOOLS.filter((t) => t.id !== 'ocr') : TOOLS);
 
+let stopDubbel = null;
 export async function activate(api) {
   wachtOpPaginas(api);   // edits wait for a reloaded page instead of being refused
+  stopDubbel = bewaakDubbeleIds(api);   // copies that share an id get one of their own
   hertekenOveral(api);   // changes show at once in continuous view too
   E.zetMelder(() => werkEditBij(api));
   // Edit's "Delete area": leave Edit, draw boxes, come back to Edit when done.
@@ -318,6 +321,7 @@ function bouwTab(api, aan) {
 }
 
 export async function deactivate(api) {
+  try { stopDubbel?.(); } catch {}
   stopWissen(api);
   try { E.stopEdit(); } catch {}
   try { api?.unregisterCommand?.('edit_pdf_test'); } catch {}
