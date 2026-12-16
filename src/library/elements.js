@@ -1308,7 +1308,11 @@ function meervoudPaneel(api, anns, opnieuw) {
     const vers = new Map((api.getAnnotations?.() || []).filter((a) => ids.includes(a.id)).map((a) => [a.id, a]));
     const ops = anns.map((a) => ({ op: 'update', id: a.id, changes: herzien(vers.get(a.id) || a, wijzig) }));
     let mislukt = 0, laatsteFout = '';
-    try { api.applyAnnotationBatch(ops); } catch (err) {
+    try {
+      const uit = api.applyAnnotationBatch(ops);
+      // Waiting for a reloaded page: finish the redraw and the form once it is through.
+      if (uit && typeof uit.then === 'function') uit.then(() => { try { api.redrawAnnotations?.(); } catch {} opnieuw(); }).catch((e) => console.warn('[seed43] several:', e));
+    } catch (err) {
       // One bad annotation must not stop the others: apply them one by one.
       console.warn('[seed43] several (batch failed, going one by one):', err);
       for (const op of ops) { try { api.applyAnnotationBatch([op]); } catch (e2) { mislukt++; laatsteFout = String(e2?.message || e2); console.warn('[seed43] several:', op.id, e2); } }

@@ -12,6 +12,7 @@
 //            user edits like a CAD library, placed to scale; bolt groups
 //            checked against the library's edge distance and pitch
 
+import { wachtOpPaginas } from './wacht.js';
 import { hertekenOveral } from './herteken.js';
 import { registreerOcr, stopOcr } from './ocr/engine.js';
 import { startStamps, bladVenster } from './stamps/index.js';
@@ -95,6 +96,7 @@ function webStandaard() {
 const tools = () => (WEB ? TOOLS.filter((t) => t.id !== 'ocr') : TOOLS);
 
 export async function activate(api) {
+  wachtOpPaginas(api);   // edits wait for a reloaded page instead of being refused
   hertekenOveral(api);   // changes show at once in continuous view too
   E.zetMelder(() => werkEditBij(api));
   // Edit's "Delete area": leave Edit, draw boxes, come back to Edit when done.

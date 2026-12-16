@@ -8,7 +8,8 @@
       ],
       "Fixed": [
         "Bracing: the tag list now shows every code (including PLY BRACING and GIB BRACING) when you click the box; before it only showed entries matching the current tag.",
-        "Multi-select: a change now starts from each element's current state, and one element that fails no longer stops the rest."
+        "Multi-select: a change now starts from each element's current state, and one element that fails no longer stops the rest.",
+        "After Delete area or Edit reloaded the document, older elements ignored dragging, Space and the form until cut and pasted. Edits now wait for the page to be ready."
       ]
     }
   },
