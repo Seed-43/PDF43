@@ -956,10 +956,9 @@ function bracingPaneel(el, ann, update, e, g) {
   lengte.textContent = `${Math.round(g.L / g.k)} mm, shown as ${bracingLengte(g.L / g.k, it.round05).tekst}`;
   veld(el, 'Length', lengte);
   groep(el, 'Tag');
-  veld(el, 'Show text', keuze([['1', 'Yes'], ['0', 'No (line only)']], it.noText ? '0' : '1', (v) => zet((x) => { x.noText = v === '0'; })));
   veld(el, 'Round down to', keuze([['0', '0.01 m'], ['1', '0.05 m']], it.round05 ? '1' : '0', (v) => zet((x) => { x.round05 = v === '1'; })));
-  veld(el, 'Layout', keuze([['0', `${it.tag || 'TAG'} (2.81m)`], ['1', 'Tag above length'], ['2', 'Tag only (no length)']], it.tagOnly ? '2' : it.above ? '1' : '0',
-    (v) => zet((x) => { x.tagOnly = v === '2'; x.above = v === '1'; })));
+  veld(el, 'Layout', keuze([['0', `${it.tag || 'TAG'} (2.81m)`], ['1', 'Tag above length'], ['2', 'Tag only (no length)'], ['3', 'Off (no text)']], it.noText ? '3' : it.tagOnly ? '2' : it.above ? '1' : '0',
+    (v) => zet((x) => { x.noText = v === '3'; x.tagOnly = v === '2'; x.above = v === '1'; })));
   veld(el, 'Tag turned', keuze([['0', 'Normal'], ['1', 'Turned 180°']], it.turn ? '1' : '0', (v) => zet((x) => { x.turn = v === '1'; })));
   const omslag = getal(it.wrap || 0, (n) => zet((x) => { x.wrap = Math.max(0, Math.round(n)); }), 1);
   omslag.title = 'Wrap the tag onto a new line after this many characters (0 = no wrapping). A | in the tag always starts a new line.';
@@ -1367,10 +1366,9 @@ function meervoudPaneel(api, anns, opnieuw) {
     tag.addEventListener('change', () => { const v = tag.value.trim(); if (v) brPas((i) => { i.tag = v; }); });
     veld(el, 'Tag', tag);
     const ja = (f) => (f ? '1' : '0');
-    veld(el, 'Show text', gedeeld(itemsBr.map((i) => (i.noText ? '0' : '1')), [['1', 'Yes'], ['0', 'No (line only)']], (v) => brPas((i) => { i.noText = v === '0'; })));
     veld(el, 'Round down to', gedeeld(itemsBr.map((i) => ja(i.round05)), [['0', '0.01 m'], ['1', '0.05 m']], (v) => brPas((i) => { i.round05 = v === '1'; })));
-    veld(el, 'Layout', gedeeld(itemsBr.map((i) => (i.tagOnly ? '2' : i.above ? '1' : '0')), [['0', 'TAG (2.81m)'], ['1', 'Tag above length'], ['2', 'Tag only (no length)']],
-      (v) => brPas((i) => { i.tagOnly = v === '2'; i.above = v === '1'; })));
+    veld(el, 'Layout', gedeeld(itemsBr.map((i) => (i.noText ? '3' : i.tagOnly ? '2' : i.above ? '1' : '0')), [['0', 'TAG (2.81m)'], ['1', 'Tag above length'], ['2', 'Tag only (no length)'], ['3', 'Off (no text)']],
+      (v) => brPas((i) => { i.noText = v === '3'; i.tagOnly = v === '2'; i.above = v === '1'; })));
     veld(el, 'Tag turned', gedeeld(itemsBr.map((i) => ja(i.turn)), [['0', 'Normal'], ['1', 'Turned 180°']], (v) => brPas((i) => { i.turn = v === '1'; })));
     veld(el, 'Side', gedeeld(itemsBr.map((i) => ja(i.flip)), [['0', 'Normal'], ['1', 'Flipped']], (v) => brPas((i) => { i.flip = v === '1'; })));
     veld(el, 'Both sides', gedeeld(itemsBr.map((i) => ja(i.both)), [['0', 'No'], ['1', 'Yes (line each side)']], (v) => brPas((i) => { i.both = v === '1'; })));
