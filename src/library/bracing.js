@@ -12,7 +12,8 @@
 //   fromEnd      tag position from end A in real mm, 0 = centred
 //                (Adjust Tag Offset from One End)
 //   tagOnly      the tag only, without the length
-//   noText       no tag text at all (the line only)
+//   noText       no text at all (the line only)
+//   dimOnly      the length only, without the tag
 //   turn         the tag turned 180 degrees
 //   colour       line colour (#rrggbb), empty = the standard blue
 //   pattern      dashed, solid, dotted, dashdot or long; empty = standard dashed
@@ -28,7 +29,7 @@ const TEKST = '#111111';
 const TEKST_PT = 7;
 
 export const BRACING_STANDAARD = { tag: 'JHD', wallOffset: 1, tagOffset: 1, both: false, flip: false, above: false, round05: false, fromEnd: 0,
-  tagOnly: false, turn: false, colour: '', pattern: '', tagColour: false, wrap: 0, weight: 0, mask: false, noText: false };
+  tagOnly: false, turn: false, colour: '', pattern: '', tagColour: false, wrap: 0, weight: 0, mask: false, noText: false, dimOnly: false };
 
 /** Line patterns offered in the form, and their canvas dash arrays. */
 export const BRACING_PATRONEN = [['', 'Standard'], ['dashed', 'Dashed'], ['solid', 'Solid'], ['dotted', 'Dotted'], ['dashdot', 'Dash dot'], ['long', 'Long dash']];
@@ -105,6 +106,7 @@ function tagRegels(tag, breedte) {
 /** All the lines of the label for a bracing line of `lengteMm` real mm. */
 function tekstRegels(it, lengteMm) {
   const lengte = bracingLengte(lengteMm, it.round05).tekst;
+  if (it.dimOnly) return [`(${lengte})`];
   const tag = tagRegels(String(it.tag || '').trim(), num(it.wrap, 0));
   if (it.tagOnly) return tag[0] === '' && tag.length === 1 ? ['Bracing'] : tag;
   if (it.above) return [...tag, `(${lengte})`];

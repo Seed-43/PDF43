@@ -4,7 +4,7 @@
     "date": "2026-12-16",
     "notes": {
       "New": [
-        "Bracing: Layout has an Off (no text) option, so only the line is drawn (single and multi-select)."
+        "Bracing: Layout has Off (no tag, no length) and Length only (no tag) options (single and multi-select)."
       ],
       "Fixed": [
         "Bracing: the tag list now shows every code (including PLY BRACING and GIB BRACING) when you click the box; before it only showed entries matching the current tag.",

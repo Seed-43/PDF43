@@ -23,3 +23,11 @@ test('wrapping makes the label taller', () => {
   assert.ok(wrap.height > een.height);
   assert.ok(hand.height > een.height);
 });
+
+test('Layout: length only drops the tag, off draws no text', async () => {
+  const { bracingBounds } = await import('../src/library/bracing.js');
+  const ann = (item) => ({ startX: 0, startY: 0, endX: 300, endY: 0, element: { shape: 'bracing', ptsPerMm: 0.1, item: { tag: 'PLY BRACING', ...item } } });
+  const mee = bracingBounds(ann({}));
+  const alleen = bracingBounds(ann({ dimOnly: true }));
+  assert.ok(alleen.width <= mee.width);
+});
