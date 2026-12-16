@@ -7,7 +7,8 @@
         "Bracing: Show text Yes/No turns the tag text off so only the line is drawn (single and multi-select)."
       ],
       "Fixed": [
-        "Bracing: the tag list now shows every code (including PLY BRACING and GIB BRACING) when you click the box; before it only showed entries matching the current tag."
+        "Bracing: the tag list now shows every code (including PLY BRACING and GIB BRACING) when you click the box; before it only showed entries matching the current tag.",
+        "Multi-select: a change now starts from each element's current state, and one element that fails no longer stops the rest."
       ]
     }
   },

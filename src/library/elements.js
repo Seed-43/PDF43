@@ -1300,8 +1300,19 @@ function meervoudPaneel(api, anns, opnieuw) {
   kop(el, `${anns.length} elements`, `${delen.join(', ')}. Changes apply to all of them.`, '#1d4ed8',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1" opacity=".5"/></svg>');
   const pas = (wijzig) => {
-    const ops = anns.map((a) => ({ op: 'update', id: a.id, changes: herzien(a, wijzig) }));
-    try { api.applyAnnotationBatch(ops); api.redrawAnnotations?.(); } catch (err) { console.warn('[seed43] several:', err); }
+    // Work from the elements as they are right now, not from the snapshot the
+    // form was built with, so a text change followed by a colour change adds up.
+    const ids = anns.map((a) => a.id);
+    const vers = new Map((api.getAnnotations?.() || []).filter((a) => ids.includes(a.id)).map((a) => [a.id, a]));
+    const ops = anns.map((a) => ({ op: 'update', id: a.id, changes: herzien(vers.get(a.id) || a, wijzig) }));
+    let mislukt = 0;
+    try { api.applyAnnotationBatch(ops); } catch (err) {
+      // One bad annotation must not stop the others: apply them one by one.
+      console.warn('[seed43] several (batch failed, going one by one):', err);
+      for (const op of ops) { try { api.applyAnnotationBatch([op]); } catch (e2) { mislukt++; console.warn('[seed43] several:', op.id, e2); } }
+    }
+    try { api.redrawAnnotations?.(); } catch {}
+    if (mislukt) console.warn(`[seed43] ${mislukt} of ${ops.length} elements could not be changed`);
     opnieuw();
   };
 
