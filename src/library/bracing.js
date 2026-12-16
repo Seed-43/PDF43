@@ -12,6 +12,7 @@
 //   fromEnd      tag position from end A in real mm, 0 = centred
 //                (Adjust Tag Offset from One End)
 //   tagOnly      the tag only, without the length
+//   noText       no tag text at all (the line only)
 //   turn         the tag turned 180 degrees
 //   colour       line colour (#rrggbb), empty = the standard blue
 //   pattern      dashed, solid, dotted, dashdot or long; empty = standard dashed
@@ -27,7 +28,7 @@ const TEKST = '#111111';
 const TEKST_PT = 7;
 
 export const BRACING_STANDAARD = { tag: 'JHD', wallOffset: 1, tagOffset: 1, both: false, flip: false, above: false, round05: false, fromEnd: 0,
-  tagOnly: false, turn: false, colour: '', pattern: '', tagColour: false, wrap: 0, weight: 0, mask: false };
+  tagOnly: false, turn: false, colour: '', pattern: '', tagColour: false, wrap: 0, weight: 0, mask: false, noText: false };
 
 /** Line patterns offered in the form, and their canvas dash arrays. */
 export const BRACING_PATRONEN = [['', 'Standard'], ['dashed', 'Dashed'], ['solid', 'Solid'], ['dotted', 'Dotted'], ['dashdot', 'Dash dot'], ['long', 'Long dash']];
@@ -37,7 +38,8 @@ const PATROON = { dashed: [4, 2.5], solid: [], dotted: [0.9, 1.8], dashdot: [6, 
 export const BRACING_CODES = ['JHD', 'GS1-N', 'GS2-N', 'GSP-H', 'GS1-H', 'GS2-H', 'BL1-H', 'BLG-H', 'BLP-H', 'EP1', 'EPB',
   // Rod and strap bracing (23 November 2026): drawn as a solid line with an
   // end connector at each end instead of the dashed wall line.
-  'RB12', 'RB16', 'RB20', 'RB25', 'RB32', 'DB15', 'DB20', 'DB25'];
+  'RB12', 'RB16', 'RB20', 'RB25', 'RB32', 'DB15', 'DB20', 'DB25',
+  'PLY BRACING', 'GIB BRACING'];
 
 /** Rod or strap bracing (Reid Brace RB.., Donobrace DB..): solid line, end connectors. */
 export const isStaafBracing = (tag) => /^(RB|DB)\d/i.test(String(tag || '').trim());
@@ -179,7 +181,7 @@ export function tekenBracing(ctx, ann) {
       }
     }
   }
-  if (ann.element.label !== false) {
+  if (ann.element.label !== false && !g.it.noText) {
     // Readable: never upside down; the text sits on the far side of the line.
     let hoek = Math.atan2(g.uy, g.ux);
     if (hoek > Math.PI / 2 + 1e-6 || hoek < -Math.PI / 2 - 1e-6) hoek += Math.PI;
@@ -228,6 +230,7 @@ export function bracingRaak(px, py, ann, tol = 2) {
     if (g.it.both && Math.abs(n + g.wo) <= marge) return true;
   }
   // The tag text: a box around where it is written.
+  if (g.it.noText) return false;
   const m = tekstMidden(g);
   const tm = (m.x - g.ax) * g.ux + (m.y - g.ay) * g.uy;
   const regels = labelTekst(g);

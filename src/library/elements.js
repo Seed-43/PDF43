@@ -666,6 +666,20 @@ function schaalVeld(el, ann, update, maat) {
   veld(el, 'Scale 1:', i);
 }
 
+/** A tag box whose list always shows every code (a datalist alone only shows
+ *  the entries that match what is already typed, so the current tag hid the rest). */
+function codeLijst(tag) {
+  tag.setAttribute('list', 'seed43-bracing-codes');
+  if (!document.getElementById('seed43-bracing-codes')) {
+    const dl = document.createElement('datalist'); dl.id = 'seed43-bracing-codes';
+    for (const c of BRACING_CODES) { const o = document.createElement('option'); o.value = c; dl.appendChild(o); }
+    document.body.appendChild(dl);
+  }
+  let oud = null;
+  tag.addEventListener('focus', () => { oud = tag.value; tag.placeholder = oud || tag.placeholder; tag.value = ''; });
+  tag.addEventListener('blur', () => { if (tag.value === '' && oud !== null) { tag.value = oud; } oud = null; });
+}
+
 /** Turn a pole brace bracket's strap, keeping the bracket still on the sheet. */
 function draaiArm(ann, update, hoek) {
   const e = ann.element, k = e.ptsPerMm || 1;
@@ -933,13 +947,8 @@ function bracingPaneel(el, ann, update, e, g) {
   };
   const tag = document.createElement('input');
   tag.value = it.tag || '';
-  tag.setAttribute('list', 'seed43-bracing-codes');
   tag.style.cssText = 'width:100%;box-sizing:border-box;';
-  if (!document.getElementById('seed43-bracing-codes')) {
-    const dl = document.createElement('datalist'); dl.id = 'seed43-bracing-codes';
-    for (const c of BRACING_CODES) { const o = document.createElement('option'); o.value = c; dl.appendChild(o); }
-    document.body.appendChild(dl);
-  }
+  codeLijst(tag);
   tag.addEventListener('change', () => zet((x) => { x.tag = tag.value.trim(); }));
   tag.title = 'The tag text. A | starts a new line.';
   veld(el, 'Tag', tag);
@@ -947,6 +956,7 @@ function bracingPaneel(el, ann, update, e, g) {
   lengte.textContent = `${Math.round(g.L / g.k)} mm, shown as ${bracingLengte(g.L / g.k, it.round05).tekst}`;
   veld(el, 'Length', lengte);
   groep(el, 'Tag');
+  veld(el, 'Show text', keuze([['1', 'Yes'], ['0', 'No (line only)']], it.noText ? '0' : '1', (v) => zet((x) => { x.noText = v === '0'; })));
   veld(el, 'Round down to', keuze([['0', '0.01 m'], ['1', '0.05 m']], it.round05 ? '1' : '0', (v) => zet((x) => { x.round05 = v === '1'; })));
   veld(el, 'Layout', keuze([['0', `${it.tag || 'TAG'} (2.81m)`], ['1', 'Tag above length'], ['2', 'Tag only (no length)']], it.tagOnly ? '2' : it.above ? '1' : '0',
     (v) => zet((x) => { x.tagOnly = v === '2'; x.above = v === '1'; })));
@@ -1326,17 +1336,13 @@ function meervoudPaneel(api, anns, opnieuw) {
     const gelijk = (f) => itemsBr.every((i) => f(i) === f(itemsBr[0]));
     groep(el, `Bracing (${brLijnen.length})`);
     const tag = document.createElement('input');
-    tag.setAttribute('list', 'seed43-bracing-codes');
     tag.style.cssText = 'width:100%;box-sizing:border-box;';
+    codeLijst(tag);
     if (gelijk((i) => i.tag || '')) tag.value = itemsBr[0].tag || ''; else tag.placeholder = 'Mixed';
-    if (!document.getElementById('seed43-bracing-codes')) {
-      const dl = document.createElement('datalist'); dl.id = 'seed43-bracing-codes';
-      for (const c of BRACING_CODES) { const o = document.createElement('option'); o.value = c; dl.appendChild(o); }
-      document.body.appendChild(dl);
-    }
     tag.addEventListener('change', () => { const v = tag.value.trim(); if (v) brPas((i) => { i.tag = v; }); });
     veld(el, 'Tag', tag);
     const ja = (f) => (f ? '1' : '0');
+    veld(el, 'Show text', gedeeld(itemsBr.map((i) => (i.noText ? '0' : '1')), [['1', 'Yes'], ['0', 'No (line only)']], (v) => brPas((i) => { i.noText = v === '0'; })));
     veld(el, 'Round down to', gedeeld(itemsBr.map((i) => ja(i.round05)), [['0', '0.01 m'], ['1', '0.05 m']], (v) => brPas((i) => { i.round05 = v === '1'; })));
     veld(el, 'Layout', gedeeld(itemsBr.map((i) => (i.tagOnly ? '2' : i.above ? '1' : '0')), [['0', 'TAG (2.81m)'], ['1', 'Tag above length'], ['2', 'Tag only (no length)']],
       (v) => brPas((i) => { i.tagOnly = v === '2'; i.above = v === '1'; })));

@@ -32,7 +32,7 @@ export function grepen(ann) {
       { x: ann.startX, y: ann.startY, soort: 'A', id: ann.id },
       { x: (ann.startX + ann.endX) / 2, y: (ann.startY + ann.endY) / 2, soort: 'mid', id: ann.id },
       { x: ann.endX, y: ann.endY, soort: 'B', id: ann.id },
-      { x: t.x, y: t.y, soort: 'tag', id: ann.id },
+      ...(ann.element.item?.noText ? [] : [{ x: t.x, y: t.y, soort: 'tag', id: ann.id }]),
     ];
   }
   if (ann.type === LID) {
