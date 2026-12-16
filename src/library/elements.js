@@ -1276,6 +1276,8 @@ function herzien(ann, wijzig) {
   wijzig(element, ann);
   if (ann.type === LID) {
     const b = lidBounds({ ...ann, element });
+    // The app refuses a batch with any non-finite number, so a bad size is left out.
+    if (![b.x, b.y, b.width, b.height].every(Number.isFinite)) return { element };
     return { element, x: b.x, y: b.y, width: b.width, height: b.height };
   }
   const maat = ann.type === SECTIE ? sectieMaat : boutMaat;
@@ -1305,15 +1307,23 @@ function meervoudPaneel(api, anns, opnieuw) {
     const ids = anns.map((a) => a.id);
     const vers = new Map((api.getAnnotations?.() || []).filter((a) => ids.includes(a.id)).map((a) => [a.id, a]));
     const ops = anns.map((a) => ({ op: 'update', id: a.id, changes: herzien(vers.get(a.id) || a, wijzig) }));
-    let mislukt = 0;
+    let mislukt = 0, laatsteFout = '';
     try { api.applyAnnotationBatch(ops); } catch (err) {
       // One bad annotation must not stop the others: apply them one by one.
       console.warn('[seed43] several (batch failed, going one by one):', err);
-      for (const op of ops) { try { api.applyAnnotationBatch([op]); } catch (e2) { mislukt++; console.warn('[seed43] several:', op.id, e2); } }
+      for (const op of ops) { try { api.applyAnnotationBatch([op]); } catch (e2) { mislukt++; laatsteFout = String(e2?.message || e2); console.warn('[seed43] several:', op.id, e2); } }
     }
     try { api.redrawAnnotations?.(); } catch {}
     if (mislukt) console.warn(`[seed43] ${mislukt} of ${ops.length} elements could not be changed`);
     opnieuw();
+    if (mislukt) setTimeout(() => {
+      const f = document.querySelector('.s43d-lade .s43d-lijf, .s43d-lade');
+      if (!f) return;
+      const n = document.createElement('div');
+      n.style.cssText = 'background:#fee2e2;color:#991b1b;padding:6px 10px;font-size:12px;';
+      n.textContent = `${mislukt} of ${ops.length} elements could not be changed${laatsteFout ? `: ${laatsteFout}` : ''}. Select one at a time.`;
+      f.prepend(n);
+    }, 50);
   };
 
   groep(el, 'Shared');
