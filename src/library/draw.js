@@ -174,7 +174,7 @@ const HOUT_VUL = 'rgba(180, 120, 50, 0.16)';
 export const isHout = (shape) => HOUTVORMEN.includes(shape);
 
 /** Fill and stroke a section outline (mm) at cx, cy, k page points per mm. */
-function tekenVorm(ctx, v, cx, cy, k, rot, kleur, vul) {
+function tekenVorm(ctx, v, cx, cy, k, rot, kleur, vul, wis) {
   const P = (p) => { const [x, y] = draai(p, rot); return [cx + x * k, cy + y * k]; };
   ctx.strokeStyle = kleur;
   ctx.fillStyle = vul;
@@ -187,6 +187,7 @@ function tekenVorm(ctx, v, cx, cy, k, rot, kleur, vul) {
     ctx.moveTo(cx + c.r * k, cy);
     ctx.arc(cx, cy, c.r * k, 0, Math.PI * 2, !!c.hole);
   }
+  if (wis) { ctx.fillStyle = '#ffffff'; ctx.fill('evenodd'); ctx.fillStyle = vul; }
   ctx.fill('evenodd');
   ctx.stroke();
   if (v.paden?.length) {
@@ -246,10 +247,10 @@ export function tekenSectie(ctx, ann) {
   ctx.lineWidth = 0.6;
   const fix = isFixing(el.shape);
   const kleur = el.color || (fix ? FIXING : v.hout ? HOUT : STAAL);
-  tekenVorm(ctx, v, cx, cy, k, el.rotation || 0, kleur, fix ? FIXING_VUL : v.hout ? HOUT_VUL : 'rgba(29, 78, 216, 0.18)');
+  tekenVorm(ctx, v, cx, cy, k, el.rotation || 0, kleur, fix ? FIXING_VUL : v.hout ? HOUT_VUL : 'rgba(29, 78, 216, 0.18)', !!el.maskBody);
   if (el.label !== false) {
     const lp = labelPlek(ann);
-    if (lp?.verplaatst) tekenLeider(ctx, lp, labelNaam(el), kleur);
+    if (lp?.verplaatst) tekenLeider(ctx, lp, labelNaam(el), kleur, !!el.maskTag);
     else {
       const { h } = m;
       ctx.fillStyle = kleur;
@@ -257,6 +258,7 @@ export function tekenSectie(ctx, ann) {
       ctx.textAlign = 'center';
       // Below the section, or above it when the label was put on the other side.
       ctx.textBaseline = el.labelOm ? 'bottom' : 'top';
+      if (el.maskTag) wisTekst(ctx, labelNaam(el), cx, el.labelOm ? cy - h / 2 - 2 : cy + h / 2 + 2);
       ctx.fillText(labelNaam(el), cx, el.labelOm ? cy - h / 2 - 2 : cy + h / 2 + 2);
     }
   }
@@ -442,6 +444,7 @@ export function tekenBoutGroep(ctx, ann) {
       const [px, py] = P(x, y); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
     });
     ctx.closePath();
+    if (el.maskBody) { ctx.fillStyle = '#ffffff'; ctx.fill(); }
     ctx.fillStyle = fout ? 'rgba(220,38,38,0.08)' : 'rgba(15,118,110,0.08)';
     ctx.fill();
     ctx.stroke();
@@ -570,6 +573,18 @@ export function metAantal(el, n) {
 
 const LABEL_PT = 7;
 
+/** A white box behind a label, so what lies under it does not show. Call with
+ *  the font, align and baseline already set, just before the fillText. */
+function wisTekst(ctx, tekst, x, y) {
+  const w = ctx.measureText(tekst).width + 3, h = LABEL_PT + 2;
+  const x0 = ctx.textAlign === 'center' ? x - w / 2 : ctx.textAlign === 'right' ? x - w : x - 1.5;
+  const y0 = ctx.textBaseline === 'top' ? y - 1 : ctx.textBaseline === 'bottom' ? y - h + 1 : y - h / 2;
+  const vul = ctx.fillStyle;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x0, y0, w, h);
+  ctx.fillStyle = vul;
+}
+
 /** Where the label is: { thuis, x, y, verplaatst, doel } (doel: where the arrow ends), or null. */
 export function labelPlek(ann) {
   const el = ann?.element;
@@ -668,7 +683,7 @@ function opOmtrek(segs, px, py, cx, cy) {
 }
 
 /** A moved label: level text at its place, and an arrow from the text to the element. */
-export function tekenLeider(ctx, lp, tekst, kleur) {
+export function tekenLeider(ctx, lp, tekst, kleur, wis) {
   ctx.save();
   ctx.font = `${LABEL_PT}px Arial, sans-serif`;
   ctx.fillStyle = kleur; ctx.strokeStyle = kleur;
@@ -678,6 +693,7 @@ export function tekenLeider(ctx, lp, tekst, kleur) {
   if (lp.x > lp.doel.x + 4) { ctx.textAlign = 'left'; start = { x: lp.x - 1.5, y: lp.y }; }
   else if (lp.x < lp.doel.x - 4) { ctx.textAlign = 'right'; start = { x: lp.x + 1.5, y: lp.y }; }
   else { ctx.textAlign = 'center'; start = { x: lp.x, y: lp.y + (lp.y < lp.doel.y ? LABEL_PT / 2 + 1 : -LABEL_PT / 2 - 1) }; }
+  if (wis) wisTekst(ctx, tekst, lp.x, lp.y);
   ctx.fillText(tekst, lp.x, lp.y);
   // A label beside the element gets a short flat line at the middle of the
   // text (the shoulder); the arrow bends off its end to the element.
@@ -720,11 +736,12 @@ function tekenBoutLabel(ctx, ann, kleur, cx, cy, h) {
   if (el.label === false) return;
   const tekst = boutLabelTekst(el);
   const lp = labelPlek(ann);
-  if (lp?.verplaatst) { tekenLeider(ctx, lp, tekst, kleur); return; }
+  if (lp?.verplaatst) { tekenLeider(ctx, lp, tekst, kleur, !!el.maskTag); return; }
   ctx.fillStyle = kleur;
   ctx.font = '7px Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = el.labelOm ? 'bottom' : 'top';
+  if (el.maskTag) wisTekst(ctx, tekst, cx, el.labelOm ? cy - h / 2 - 2 : cy + h / 2 + 2);
   ctx.fillText(tekst, cx, el.labelOm ? cy - h / 2 - 2 : cy + h / 2 + 2);
 }
 
@@ -756,6 +773,34 @@ export function lidGeometrie(ann) {
   return { ax, ay, bx, by, L, ux, uy, nx, ny, k, p, hoeken };
 }
 
+/**
+ * The bounds of an element together with its label. The label sits outside the
+ * body, so the picture saved in the PDF (and its rectangle) must cover it or
+ * viewers such as Edge cut the tag off. Only for saving and selecting: the
+ * element itself is still placed by its own x, y.
+ */
+export function metLabelBounds(ann, b) {
+  const el = ann?.element;
+  if (!el || el.label === false || !b) return b;
+  let lp = null, tekst = '';
+  try {
+    lp = labelPlek(ann);
+    if (ann.type === 'seed43Member') { const g = lidGeometrie(ann); tekst = `${labelNaam(el)}${el.showLength === false ? '' : `  L=${Math.round(g.L / g.k)}`}`; }
+    else if (ann.type === 'seed43BoltGroup') tekst = boutLabelTekst(el);
+    else tekst = labelNaam(el);
+  } catch { return b; }
+  if (!lp || !tekst) return b;
+  const w = tekst.length * LABEL_PT * 0.62 + 4, h = LABEL_PT + 4;
+  const pts = [[b.x, b.y], [b.x + b.width, b.y + b.height]];
+  // Where the text can sit: around its centre, wide enough for a rotated member's label too.
+  const r = lp.verplaatst ? [w, h] : [Math.max(w, h), Math.max(w, h)];
+  pts.push([lp.x - r[0] / 2, lp.y - r[1] / 2], [lp.x + r[0] / 2, lp.y + r[1] / 2]);
+  if (lp.verplaatst) pts.push([lp.doel.x, lp.doel.y]);
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
 export function lidBounds(ann) {
   if (ann.element?.shape === 'bracing') return bracingBounds(ann);
   const g = lidGeometrie(ann);
@@ -777,6 +822,7 @@ export function tekenLid(ctx, ann) {
   ctx.beginPath();
   g.hoeken.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.closePath();
+  if (el.maskBody) { const v0 = ctx.fillStyle; ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.fillStyle = v0; }
   ctx.fill();
   ctx.stroke();
   for (const l of g.p.lijnen) {
@@ -799,7 +845,7 @@ export function tekenLid(ctx, ann) {
   // Label above the member, readable (never upside down); moved away by its
   // grip: level text with an arrow to the member.
   const lpl = el.label !== false ? labelPlek(ann) : null;
-  if (lpl?.verplaatst) tekenLeider(ctx, lpl, `${labelNaam(el)}${el.showLength === false ? '' : `  L=${Math.round(lidGeometrie(ann).L / lidGeometrie(ann).k)}`}`, kleur);
+  if (lpl?.verplaatst) tekenLeider(ctx, lpl, `${labelNaam(el)}${el.showLength === false ? '' : `  L=${Math.round(lidGeometrie(ann).L / lidGeometrie(ann).k)}`}`, kleur, !!el.maskTag);
   else if (el.label !== false) {
     let hoek = Math.atan2(g.uy, g.ux);
     if (hoek > Math.PI / 2 || hoek < -Math.PI / 2) hoek += Math.PI;
@@ -813,7 +859,9 @@ export function tekenLid(ctx, ann) {
     // Above the member, or below it when the label was put on the other side.
     ctx.textBaseline = el.labelOm ? 'top' : 'bottom';
     const lengte = Math.round(g.L / g.k);
-    ctx.fillText(`${labelNaam(el)}${el.showLength === false ? '' : `  L=${lengte}`}`, 0, el.labelOm ? af : -af);
+    const tk = `${labelNaam(el)}${el.showLength === false ? '' : `  L=${lengte}`}`;
+    if (el.maskTag) wisTekst(ctx, tk, 0, el.labelOm ? af : -af);
+    ctx.fillText(tk, 0, el.labelOm ? af : -af);
   }
   ctx.restore();
 }

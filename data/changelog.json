@@ -22,7 +22,8 @@
         "Copied sheets and elements that shared an id (a copied page) ignored edits: changes landed on the other copy. Each copy now gets an id of its own, so dragging, Space, the form and sheet fields work on the sheet you are on.",
         "Names as notes in saved PDFs is now off by default: Edge and other viewers showed a comment icon on every element. Turn it on in the drawer ⋮ menu if you want the notes.",
         "Delete area now also removes the white fill and edge lines the redaction leaves behind, so Edit no longer shows boxes you have to delete by hand.",
-        "Delete area and Edit: the areas and outlines now follow the sheet when you scroll, pan, zoom or fit the view (they stayed where they were on screen)."
+        "Delete area and Edit: the areas and outlines now follow the sheet when you scroll, pan, zoom or fit the view (they stayed where they were on screen).",
+        "Element tags (sections, bolts, members) now show in Edge and other viewers: the picture saved in the PDF covers the tag, which sits outside the body and was being cut off."
       ]
     }
   },

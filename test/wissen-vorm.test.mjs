@@ -47,3 +47,14 @@ test('objectenInVormen: only paths wholly inside, inside the outline and not jus
   ];
   assert.deepEqual(objectenInVormen(objecten, [L]).map((o) => o.id), ['p:1', 'p:3']);
 });
+
+import { metLabelBounds } from '../src/library/draw.js';
+
+test('the saved bounds of an element cover its label, which sits outside the body', () => {
+  const ann = { type: 'seed43Section', x: 100, y: 100, width: 20, height: 20,
+    element: { shape: 'ub', item: { name: '300PFC', d: 300, bf: 90, tf: 13, tw: 8 }, view: 'plan', label: true, rotation: 0, ptsPerMm: 0.05 } };
+  const body = { x: 100, y: 100, width: 20, height: 20 };
+  const b = metLabelBounds(ann, body);
+  assert.ok(b.y + b.height > body.y + body.height || b.x < body.x || b.x + b.width > body.x + body.width, 'grows to hold the label');
+  assert.deepEqual(metLabelBounds({ ...ann, element: { ...ann.element, label: false } }, body), body);
+});

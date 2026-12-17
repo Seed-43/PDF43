@@ -118,7 +118,7 @@ import { laadBibliotheek, categorie, geladenBibliotheek, regioVan } from './stor
 import { laadCad, cadVan, cadView, armHoek } from './cad.js';
 import { leesRegios } from './window.js';
 import { BRACING_STANDAARD, BRACING_CODES, BRACING_PATRONEN, bracingLengte, bracingRaak, bracingTagVanaf } from './bracing.js';
-import { sectieMaat, tekenSectie, boutMaat, tekenBoutGroep, boutGroep, boutZijaanzicht, boutOpties, tekenLid, lidBounds, lidGeometrie, labelPlek, labelPlekken, boutLabelTekst, BEVESTIGINGEN, AANTAL_VORMEN, metAantal, labelNaam, UITLIJNING, sectieVorm } from './draw.js';
+import { sectieMaat, tekenSectie, boutMaat, tekenBoutGroep, boutGroep, boutZijaanzicht, boutOpties, tekenLid, lidBounds, metLabelBounds, lidGeometrie, labelPlek, labelPlekken, boutLabelTekst, BEVESTIGINGEN, AANTAL_VORMEN, metAantal, labelNaam, UITLIJNING, sectieVorm } from './draw.js';
 import { SECTIE, BOUTEN, LID, ONZE, GREEP_NAAM, grepen, zoekSnap, haaks, haaksStap, lidPunten } from './snap.js';
 import { startOverlay, stopOverlay, meldStaat, ijk, naarPagina, zoomVan, teken, tekenSnap, tekenGrepen, tekenElastiek } from './overlay.js';
 
@@ -260,10 +260,11 @@ function plaatsingsType(api, soort) {
     render(ctx, ann) { zonderNotitieBijOpslaan(ctx, ann); (soort === SECTIE ? tekenSectie : tekenBoutGroep)(ctx, ann); },
     getBounds(ann) {
       const m = ann.element ? maat(ann.element) : { w: ann.width || 0, h: ann.height || 0 };
-      return { x: ann.x, y: ann.y, width: m.w, height: m.h };
+      return metLabelBounds(ann, { x: ann.x, y: ann.y, width: m.w, height: m.h });
     },
     hitTest(px, py, ann, tol = 2) {
-      const b = this.getBounds(ann);
+      const m = ann.element ? maat(ann.element) : { w: ann.width || 0, h: ann.height || 0 };
+      const b = { x: ann.x, y: ann.y, width: m.w, height: m.h };
       return px >= b.x - tol && px <= b.x + b.width + tol && py >= b.y - tol && py <= b.y + b.height + tol;
     },
   };
@@ -320,7 +321,7 @@ function lidType(api) {
       tekenLid(ctx, lidAnnotatie(api, keuze, state.currentPage || 1, { x: sx, y: sy }, { x: cx, y: cy }));
     },
     render(ctx, ann) { zonderNotitieBijOpslaan(ctx, ann); tekenLid(ctx, ann); },
-    getBounds(ann) { return ann.element ? lidBounds(ann) : { x: ann.x, y: ann.y, width: ann.width || 0, height: ann.height || 0 }; },
+    getBounds(ann) { return ann.element ? metLabelBounds(ann, lidBounds(ann)) : { x: ann.x, y: ann.y, width: ann.width || 0, height: ann.height || 0 }; },
     hitTest(px, py, ann, tol = 2) {
       if (!ann.element) return false;
       // A bracing line: the line or its tag text.
@@ -636,6 +637,19 @@ function keuze(opties, waarde, wijzig) {
   return s;
 }
 
+/** A tick box for the Properties form. `waarde` true, false or null (mixed). */
+function vink(tekst, waarde, wijzig) {
+  const l = document.createElement('label');
+  l.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;';
+  const c = document.createElement('input');
+  c.type = 'checkbox';
+  c.checked = waarde === true;
+  c.indeterminate = waarde === null;
+  c.addEventListener('change', () => wijzig(c.checked));
+  l.appendChild(c); l.appendChild(document.createTextNode(tekst));
+  return l;
+}
+
 /** A small button for the Properties form. */
 function knopje(tekst, actie) {
   const b = document.createElement('button');
@@ -735,6 +749,8 @@ function sectiePaneel() {
     eigen.title = 'Your own label, e.g. DS for a double stud. Empty: the automatic label.';
     eigen.addEventListener('change', () => ((w) => werkBij(ann, update, sectieMaat, w))((x) => { const v = eigen.value.trim(); if (v) x.labelTekst = v; else delete x.labelTekst; }));
     veld(el, 'Label text', eigen);
+    veld(el, 'Mask element', vink('Hide what is behind the section', !!e.maskBody, (c) => werkBij(ann, update, sectieMaat, (x) => { x.maskBody = c; })));
+    veld(el, 'Mask tag', vink('White box behind the tag', !!e.maskTag, (c) => werkBij(ann, update, sectieMaat, (x) => { x.maskTag = c; })));
 
     if (BEVESTIGINGEN.includes(e.shape)) {
       // With a maker's drawing: its own views (Plan, Front, Side, 3D…).
@@ -871,6 +887,8 @@ function boutPaneel(api) {
     eigenTekst.title = 'Your own label text. Empty: the automatic label.';
     eigenTekst.addEventListener('change', () => wb((x) => { const v = eigenTekst.value.trim(); if (v) x.labelTekst = v; else delete x.labelTekst; }));
     veld(el, 'Label text', eigenTekst);
+    veld(el, 'Mask element', vink('Hide what is behind the bolts', !!e.maskBody, (c) => wb((x) => { x.maskBody = c; })));
+    veld(el, 'Mask tag', vink('White box behind the tag', !!e.maskTag, (c) => wb((x) => { x.maskTag = c; })));
     toonStatus();
     el.appendChild(status);
     el.appendChild((() => { const t = tip('Drag the centre grip to move the group; it snaps to member ends, edges and corners. Enter places another with the same layout.'); t.appendChild(gidsLink('bout-sel')); return t; })());
@@ -918,6 +936,8 @@ function lidPaneel() {
     eigen.title = 'Your own label, e.g. DS for a double stud. Empty: the automatic label.';
     eigen.addEventListener('change', () => zet((x) => { const v = eigen.value.trim(); if (v) x.labelTekst = v; else delete x.labelTekst; }));
     veld(el, 'Label text', eigen);
+    veld(el, 'Mask element', vink('Hide what is behind the member', !!e.maskBody, (c) => zet((x) => { x.maskBody = c; })));
+    veld(el, 'Mask tag', vink('White box behind the tag', !!e.maskTag, (c) => zet((x) => { x.maskTag = c; })));
 
     const huidig = Math.round(PT_PER_PAPER_MM / (e.ptsPerMm || 1));
     veld(el, 'Scale 1:', getal(huidig, (n) => { if (n > 0) zet((x) => { x.ptsPerMm = PT_PER_PAPER_MM / n; x.scaleText = `1:${n}`; }); }));
@@ -1428,6 +1448,9 @@ function meervoudPaneel(api, anns, opnieuw) {
     eigen.title = 'Your own label for all of them, e.g. DS. Empty: the automatic labels.';
     eigen.addEventListener('change', () => { const v = eigen.value.trim(); pas((x) => { if (v) x.labelTekst = v; else delete x.labelTekst; }); });
     veld(el, 'Label text', eigen);
+    const tri = (f) => { const v = anns.map((a) => !!a.element[f]); return v.every((x) => x === v[0]) ? v[0] : null; };
+    veld(el, 'Mask element', vink('Hide what is behind the element', tri('maskBody'), (c) => pas((x) => { x.maskBody = c; })));
+    veld(el, 'Mask tag', vink('White box behind the tag', tri('maskTag'), (c) => pas((x) => { x.maskTag = c; if (x.shape === 'bracing') x.mask = c; })));
   }
   el.appendChild(tip('Select one element to see all its properties.'));
   return el;

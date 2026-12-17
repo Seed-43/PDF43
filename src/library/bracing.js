@@ -201,7 +201,7 @@ export function tekenBracing(ctx, ann) {
     // Alphabetic baselines (the same in every renderer): cap height about
     // 0.75 of the size, descenders about 0.22.
     ctx.textBaseline = 'alphabetic';
-    if (g.it.mask) {
+    if (g.it.mask || g.it.maskTag) {
       const breed = Math.max(...regels.map((t) => ctx.measureText(t).width)) + 3;
       const hoogte = (regels.length - 1) * r + TEKST_PT * 0.97 + 2;
       ctx.save();
