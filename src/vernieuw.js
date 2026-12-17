@@ -11,6 +11,8 @@
 import { notitiesAan } from './notities.js';
 
 const ELEMENT = /^seed43(Member|Section|BoltGroup)$/;
+// Bump when what a save writes for an element changes, so Refresh redoes the ones already refreshed.
+const VERSIE = 3;
 const naamVan = (e) => e.labelTekst || e.enkel?.name || e.item?.name || e.bolt?.name || '';
 
 /** Touch every Seed43 element in the document. Returns how many were touched. */
@@ -22,8 +24,8 @@ export async function vernieuwElementen(api) {
     if (!ELEMENT.test(a.type) || !a.element) continue;
     // The note text is the name: gone when the option is off, back when it is on.
     const subject = notitiesAan() ? naamVan(a.element) : '';
-    if ((a.subject || '') === subject && a.element.ververst) continue;
-    ops.push({ op: 'update', id: a.id, changes: { subject, element: { ...a.element, ververst: true } } });
+    if ((a.subject || '') === subject && a.element.ververst === VERSIE) continue;
+    ops.push({ op: 'update', id: a.id, changes: { subject, element: { ...a.element, ververst: VERSIE } } });
   }
   for (let i = 0; i < ops.length; i += 100) api.applyAnnotationBatch(ops.slice(i, i + 100));
   try { api.redrawAnnotations?.(); } catch {}
