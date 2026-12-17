@@ -14,7 +14,8 @@
         "Delete area: Grow edges (pt, 2 by default) makes each box a little bigger on every side before deleting, so a line that runs along the edge of your box goes too instead of leaving a thin outline. 0 = exactly the box you drew",
         "Bracing: Layout has Off (no tag, no length) and Length only (no tag) options (single and multi-select).",
         "Delete area has its own placement stage: drag rectangles, or click the corners of any outline with Shape; click an area to move it, drag its corners to reshape it, and remove it with the x or the Delete key before anything is deleted.",
-        "Drawer menu: \"Refresh elements for saving\" touches every Seed43 element once and sets its note text (empty when Names as notes is off, the name when on), so the next save rewrites it: notes saved earlier go and tags come inside the saved picture. Open PDF Studio otherwise keeps untouched elements exactly as the file had them. With the option off, new elements carry no note text at all."
+        "Drawer menu: \"Refresh elements for saving\" touches every Seed43 element once and sets its note text (empty when Names as notes is off, the name when on), so the next save rewrites it: notes saved earlier go and tags come inside the saved picture. Open PDF Studio otherwise keeps untouched elements exactly as the file had them. With the option off, new elements carry no note text at all.",
+        "With an Open PDF Studio that has the before-save hook, elements are refreshed automatically just before each save: no need to press Refresh. (Without it, Refresh elements for saving in the drawer menu still works.)"
       ],
       "Fixed": [
         "Bracing: the tag list now shows every code (including PLY BRACING and GIB BRACING) when you click the box; before it only showed entries matching the current tag.",

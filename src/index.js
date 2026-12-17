@@ -14,6 +14,7 @@
 
 import { wachtOpPaginas } from './wacht.js';
 import { bewaakDubbeleIds } from './dubbel.js';
+import { vernieuwElementen } from './vernieuw.js';
 import { hertekenOveral } from './herteken.js';
 import { registreerOcr, stopOcr } from './ocr/engine.js';
 import { startStamps, bladVenster } from './stamps/index.js';
@@ -97,9 +98,21 @@ function webStandaard() {
 const tools = () => (WEB ? TOOLS.filter((t) => t.id !== 'ocr') : TOOLS);
 
 let stopDubbel = null;
+let stopVoorOpslaan = null;
 export async function activate(api) {
   wachtOpPaginas(api);   // edits wait for a reloaded page instead of being refused
   stopDubbel = bewaakDubbeleIds(api);   // copies that share an id get one of their own
+  // When the app offers it, refresh the elements just before each save, so old
+  // notes and cut-off tags go without pressing Refresh.
+  try {
+    if (api.features?.beforeSaveHook && typeof api.onBeforeSave === 'function') {
+      stopVoorOpslaan = api.onBeforeSave(async ({ documentId }) => {
+        const nu = api.getDocumentInfo?.()?.id;
+        if (documentId && nu && documentId !== nu) return;   // a save of a document that is not the active one
+        await vernieuwElementen(api);
+      });
+    }
+  } catch (e) { console.warn('[seed43] before-save hook:', e); }
   hertekenOveral(api);   // changes show at once in continuous view too
   E.zetMelder(() => werkEditBij(api));
   // Edit's "Delete area": leave Edit, draw boxes, come back to Edit when done.
@@ -322,6 +335,7 @@ function bouwTab(api, aan) {
 
 export async function deactivate(api) {
   try { stopDubbel?.(); } catch {}
+  try { stopVoorOpslaan?.(); } catch {}
   stopWissen(api);
   try { E.stopEdit(); } catch {}
   try { api?.unregisterCommand?.('edit_pdf_test'); } catch {}
