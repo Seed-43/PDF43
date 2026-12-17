@@ -1,4 +1,4 @@
-// Refresh the saved form of every Seed43 element in the open PDF.
+// Refresh the saved form of every Seed43 element in the open PDF (and the thumbnails of pages with a title block).
 //
 // Open PDF Studio does not rewrite an annotation nobody changed: it keeps the
 // bytes the file had. So a PDF saved before "names as notes" went off, or
@@ -21,6 +21,12 @@ export async function vernieuwElementen(api) {
   for (let p = 1; p <= n; p++) { try { await api.waitForPageAnnotations?.(p); } catch {} }
   const ops = [];
   for (const a of api.getAnnotations?.() || []) {
+    // A sheet stamp (the title block): nothing to rewrite, but touching it makes the app redraw
+    // that page's thumbnail, which was drawn before the page's annotations were loaded and lacks it.
+    if (a.type === 'seed43Stamp') {
+      if (a.ververst !== VERSIE) ops.push({ op: 'update', id: a.id, changes: { ververst: VERSIE } });
+      continue;
+    }
     if (!ELEMENT.test(a.type) || !a.element) continue;
     // The note text is the name: gone when the option is off, back when it is on.
     const subject = notitiesAan() ? naamVan(a.element) : '';

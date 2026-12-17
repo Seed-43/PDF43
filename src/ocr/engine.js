@@ -89,6 +89,22 @@ export async function registreerOcr(api) {
   });
 }
 
+/** Read a box of a page now (not as an engine job): the words, in page points. */
+export async function leesGebied(api, page, rect) {
+  if (api.features?.assets !== true) throw new Error('This Open PDF Studio cannot load the OCR models');
+  laden ||= laadModellen(api).catch((e) => { laden = null; throw e; });
+  const { sessies, tekens } = await laden;
+  let info = api.getPageInfo?.(page); if (info?.then) info = await info;
+  const gebied = clampGebied(rect, { width: info?.width || rect.x + rect.width, height: info?.height || rect.y + rect.height });
+  const schaal = Math.min(8, Math.max(DPI / 72, 1200 / Math.max(gebied.width, gebied.height)));
+  const img = await rasterVan({ renderTile: (r, o) => api.renderPageTile(page, r, o) }, gebied, schaal);
+  const woorden = await herken(ort, sessies, tekens, img);
+  return woorden.map((w) => ({
+    text: w.text, left: gebied.x + w.left / schaal, top: gebied.y + w.top / schaal,
+    width: w.width / schaal, height: w.height / schaal, confidence: w.confidence,
+  }));
+}
+
 function clampGebied(r, page) {
   const x = Math.max(0, Math.min(page.width - 1, r.x)), y = Math.max(0, Math.min(page.height - 1, r.y));
   return { x, y, width: Math.max(1, Math.min(page.width - x, r.width)), height: Math.max(1, Math.min(page.height - y, r.height)) };

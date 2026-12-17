@@ -15,7 +15,8 @@
         "Bracing: Layout has Off (no tag, no length) and Length only (no tag) options (single and multi-select).",
         "Delete area has its own placement stage: drag rectangles, or click the corners of any outline with Shape; click an area to move it, drag its corners to reshape it, and remove it with the x or the Delete key before anything is deleted.",
         "Drawer menu: \"Refresh elements for saving\" touches every Seed43 element once and sets its note text (empty when Names as notes is off, the name when on), so the next save rewrites it: notes saved earlier go and tags come inside the saved picture. Open PDF Studio otherwise keeps untouched elements exactly as the file had them. With the option off, new elements carry no note text at all.",
-        "With an Open PDF Studio that has the before-save hook, elements are refreshed automatically just before each save: no need to press Refresh. (Without it, Refresh elements for saving in the drawer menu still works.)"
+        "With an Open PDF Studio that has the before-save hook, elements are refreshed automatically just before each save: no need to press Refresh. (Without it, Refresh elements for saving in the drawer menu still works.)",
+        "Read area (Edit PDF group, with Paddle OCR on): drag a box over text on the sheet, OCR reads it and puts it in a text box the size of the box. Draw as many as you like; Esc or Done stops."
       ],
       "Fixed": [
         "Bracing: the tag list now shows every code (including PLY BRACING and GIB BRACING) when you click the box; before it only showed entries matching the current tag.",
