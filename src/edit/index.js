@@ -70,6 +70,28 @@ function vlak(clientX, clientY, page) {
 export const paginaVlak = vlak;
 export function gebruikApi(a) { api = a; }
 
+/**
+ * Calls `fn` whenever the sheet moves on screen: scrolling, panning, zooming
+ * or fitting in Open PDF Studio's own viewport, none of which sends an event
+ * an add-on can hear. Returns the function that stops it.
+ */
+export function volgBeeld(fn) {
+  let stop = false, vorig = '', raf = 0;
+  const lees = () => {
+    const vp = window.__pdfViewport;
+    const v = vlak(undefined, undefined, api?.getCurrentPage?.() || 1);
+    const c = document.getElementById('annotation-canvas')?.getBoundingClientRect?.();
+    return `${vp?.zoom}|${vp?.offsetX}|${vp?.offsetY}|${v ? `${v.ox},${v.oy},${v.s}` : ''}|${c ? `${c.left},${c.top},${c.width}` : ''}`;
+  };
+  const rond = () => {
+    if (stop) return;
+    try { const nu = lees(); if (nu !== vorig) { vorig = nu; fn(); } } catch {}
+    raf = requestAnimationFrame(rond);
+  };
+  raf = requestAnimationFrame(rond);
+  return () => { stop = true; cancelAnimationFrame(raf); };
+}
+
 function naarPagina(e) {
   const laag = actief?.laag;
   if (laag) laag.style.pointerEvents = 'none';
@@ -501,6 +523,7 @@ export function wisselEdit(a) {
   try { uit.push(api.onDocumentEvent('pageChanged', () => bijgewerkt(api.getCurrentPage?.() || actief?.page))); } catch {}
   try { uit.push(api.onDocumentEvent('scaleChanged', () => setTimeout(teken, 60))); } catch {}
   try { uit.push(api.onDocumentEvent('documentChanged', () => bijgewerkt())); } catch {}
+  uit.push(volgBeeld(() => teken()));
   actief.opruimen = () => {
     window.removeEventListener('keydown', toets, true);
     cont?.removeEventListener('scroll', opnieuw);

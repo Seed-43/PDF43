@@ -12,7 +12,8 @@
         "Bracing: Line width (pt) makes the bracing line thicker, for one line or several selected at once. 0 keeps the standard thin line",
         "Bracing: Mask text puts a white box behind the tag so the lines under it do not show, for one line or several selected at once",
         "Delete area: Grow edges (pt, 2 by default) makes each box a little bigger on every side before deleting, so a line that runs along the edge of your box goes too instead of leaving a thin outline. 0 = exactly the box you drew",
-        "Bracing: Layout has Off (no tag, no length) and Length only (no tag) options (single and multi-select)."
+        "Bracing: Layout has Off (no tag, no length) and Length only (no tag) options (single and multi-select).",
+        "Delete area has its own placement stage: drag rectangles, or click the corners of any outline with Shape; click an area to move it, drag its corners to reshape it, and remove it with the x or the Delete key before anything is deleted."
       ],
       "Fixed": [
         "Bracing: the tag list now shows every code (including PLY BRACING and GIB BRACING) when you click the box; before it only showed entries matching the current tag.",
@@ -20,7 +21,8 @@
         "After Delete area or Edit reloaded the document, older elements ignored dragging, Space and the form until cut and pasted. Edits now wait for the page to be ready.",
         "Copied sheets and elements that shared an id (a copied page) ignored edits: changes landed on the other copy. Each copy now gets an id of its own, so dragging, Space, the form and sheet fields work on the sheet you are on.",
         "Names as notes in saved PDFs is now off by default: Edge and other viewers showed a comment icon on every element. Turn it on in the drawer ⋮ menu if you want the notes.",
-        "Delete area now also removes the white fill and edge lines the redaction leaves behind, so Edit no longer shows boxes you have to delete by hand."
+        "Delete area now also removes the white fill and edge lines the redaction leaves behind, so Edit no longer shows boxes you have to delete by hand.",
+        "Delete area and Edit: the areas and outlines now follow the sheet when you scroll, pan, zoom or fit the view (they stayed where they were on screen)."
       ]
     }
   },

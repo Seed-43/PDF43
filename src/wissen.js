@@ -11,7 +11,7 @@
 // red); Apply is the app's, pressed here.
 
 import { ringKleur, annotatieDoos } from './wissen-kies.js';
-import { paginaVlak, gebruikApi } from './edit/index.js';
+import { paginaVlak, gebruikApi, volgBeeld } from './edit/index.js';
 import { rechthoek, omlijsting, binnen, vergroot, puntBij, verschuif, objectenInVormen } from './wissen-vorm.js';
 
 const BALK = 'seed43-wissen-balk';
@@ -395,6 +395,7 @@ export function startWissen(api, { klaar } = {}) {
   const uit = [];
   try { uit.push(api.onDocumentEvent('pageChanged', () => wijzig())); } catch {}
   try { uit.push(api.onDocumentEvent('scaleChanged', () => setTimeout(wijzig, 60))); } catch {}
+  uit.push(volgBeeld(() => teken()));
   // The areas belong to this document: another tab, or this one closed, ends Delete area.
   const docId = () => { try { return api.getDocumentInfo?.()?.id ?? null; } catch { return null; } };
   const start = docId();
