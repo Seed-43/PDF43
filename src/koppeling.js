@@ -11,11 +11,13 @@
 //   });
 //   k.update(itemId, changes); k.weg();
 //
-// A section may also offer services Seed43's own tools use when they can:
-//   diensten: { ocr: { beschikbaar(): boolean, lees(blob: PNG, { signal }): Promise<string> } }
-// Read area (ocr/gebied.js) asks `ocr` first, but only while beschikbaar() is
-// true (Field: signed in with a current licence). A throw, a timeout or false
-// means Paddle OCR reads it instead.
+// Seed43 also hands other extensions a few helpers on the same door (read only):
+//   leesPaddle(page, rect)  -> Promise<{ tekst, hoogte }>   Paddle OCR of a box of a page (page points, top left),
+//                              the text in lines, and the typical word height in points. Loads the models on first use.
+//   paginaVlak(x, y, page)  -> where a page sits on screen: { page, ox, oy, s, rect } (x, y: a screen point; or page alone)
+//   volgBeeld(fn)           -> calls fn when the view scrolls or zooms; returns a function that stops it
+// (Field's Read area uses these: it draws the box and makes the text box, and asks
+// Paddle when Field's own reader cannot be reached.)
 //
 // Seed43 shows the items as a group of its own ribbon tab, and the tab in the
 // drawer instead of Collab. When the extension goes (k.weg, or it is switched
@@ -38,16 +40,6 @@ export function koppelGroepen() {
   })).filter((g) => g.items.length);
 }
 
-/** The OCR service of an extension that is connected and licensed, or null. */
-export function veldOcr() {
-  for (const s of secties.values()) {
-    const d = s.diensten?.ocr;
-    if (!d || typeof d.lees !== 'function') continue;
-    try { if (d.beschikbaar?.() === true) return d; } catch {}
-  }
-  return null;
-}
-
 /** The section that stands in for Collab, if any (for the Collab ribbon button). */
 export function collabVervanger() {
   return [...secties.values()].find((s) => s.tab) || null;
@@ -57,6 +49,9 @@ export function startKoppeling({ versie, herbouw, update }) {
   haken = { herbouw, update };
   window.seed43Koppeling = Object.freeze({
     versie,
+    leesPaddle: hulp.leesPaddle,
+    paginaVlak: hulp.paginaVlak,
+    volgBeeld: hulp.volgBeeld,
     voegToe(sectie) {
       if (!sectie || !ID.test(sectie.id || '')) throw new Error('seed43Koppeling: a section needs an id (a-z, 0-9, -)');
       secties.set(sectie.id, sectie);

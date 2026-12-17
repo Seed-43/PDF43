@@ -6,6 +6,7 @@
 
 import * as ort from 'onnxruntime-web/wasm';
 import { herken, alfabet, bild } from './pipeline.js';
+import { regelsVanWoorden } from './tekst.js';
 
 const DPI = 200;            // page raster for recognition
 const TEGEL_PX = 1900;      // tile side in pixels (host limit 2048 / 4 MP)
@@ -105,12 +106,9 @@ export async function leesGebied(api, page, rect) {
   }));
 }
 
-/** A box of a page as a PNG (at most about 1600 px on the long side), for engines that read pictures. */
-export async function pngVan(api, page, rect) {
-  let info = api.getPageInfo?.(page); if (info?.then) info = await info;
-  const gebied = clampGebied(rect, { width: info?.width || rect.x + rect.width, height: info?.height || rect.y + rect.height });
-  const schaal = Math.min(4, Math.max(1.5, 1600 / Math.max(gebied.width, gebied.height)));
-  return api.renderPageTile(page, gebied, { scale: Math.min(schaal, 2000 / Math.max(gebied.width, gebied.height)) });
+/** Paddle OCR of a box of a page as lines of text, for other extensions (the Seed43Koppeling door). */
+export async function leesPaddle(api, page, rect) {
+  return regelsVanWoorden(await leesGebied(api, page, rect));
 }
 
 function clampGebied(r, page) {

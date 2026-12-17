@@ -16,8 +16,7 @@ import { wachtOpPaginas } from './wacht.js';
 import { bewaakDubbeleIds } from './dubbel.js';
 import { vernieuwElementen } from './vernieuw.js';
 import { hertekenOveral } from './herteken.js';
-import { registreerOcr, stopOcr } from './ocr/engine.js';
-import { startOcrGebied, stopOcrGebied } from './ocr/gebied.js';
+import { registreerOcr, stopOcr, leesPaddle } from './ocr/engine.js';
 import { startStamps, bladVenster } from './stamps/index.js';
 import { startElementen, stopElementen, plaatsBracing } from './library/elements.js';
 import { openBibliotheek } from './library/window.js';
@@ -146,25 +145,13 @@ export async function activate(api) {
         versie: VERSIE,
         herbouw: () => { if (api.features?.ribbonTabs === true) bouwTab(api, aan); },
         update: (id, changes) => tab?.update(id, changes),
+        hulp: { leesPaddle: (page, rect) => leesPaddle(api, page, rect), paginaVlak: (x, y, page) => E.paginaVlak(x, y, page), volgBeeld: (fn) => E.volgBeeld(fn) },
       });
     } catch (e) { console.warn('[seed43] koppeling:', e); }
   }
 
   if (api.features?.ribbonTabs !== true) return;
   bouwTab(api, aan);
-}
-
-// Read area: drag a box over text, OCR reads it, a text box with the text goes on the page.
-const ICOON_OCR_GEBIED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="1.5" stroke-dasharray="3 2"/><path d="M7 9h10"/><path d="M7 12.5h6"/><path d="M12 17v3"/><path d="M9.5 20h5"/></svg>';
-function ocrGebiedKnop(api) {
-  return {
-    type: 'action', id: 'ocr-area', label: { en: 'Read area', nl: 'Gebied lezen' }, icon: ICOON_OCR_GEBIED, size: 'large',
-    title: { en: 'Drag a box over text on the sheet (a scan, a note): OCR reads it and puts it in a text box the size of the box. Draw as many as you like; Esc or Done stops.', nl: 'Sleep een kader over tekst: OCR leest het en zet het in een tekstvak.' },
-    onRun: () => {
-      if (document.getElementById('seed43-ocr-gebied-balk')) { stopOcrGebied(); }
-      else startOcrGebied(api);
-    },
-  };
 }
 
 // ── Edit PDF: select, delete and move the lines and text of the sheet ─────
@@ -278,7 +265,7 @@ function bouwTab(api, aan) {
       {
         id: 'editpdf',
         label: { en: 'Edit PDF', nl: 'PDF bewerken' },
-        items: [...editItems(api), ocrGebiedKnop(api)],
+        items: editItems(api),
       },
       {
         id: 'library',
@@ -298,7 +285,7 @@ function bouwTab(api, aan) {
       },
   ];
   // Hide the tools switched off in About; a group with nothing left goes.
-  const welk = { 'tool-ocr': 'ocr', 'element-library': 'library', 'bracing-line': 'bracing', 'auto-link': 'autolink', 'edit-pdf': 'editpdf', 'ocr-area': 'ocr' };
+  const welk = { 'tool-ocr': 'ocr', 'element-library': 'library', 'bracing-line': 'bracing', 'auto-link': 'autolink', 'edit-pdf': 'editpdf' };
   // Smart Stamps and Collab switch their tab in the Seed43 drawer on or off,
   // like Paddle OCR: on (lit) shows the tab and opens the drawer on it.
   const ladeKnop = (id, tabId, label, icon, title) => ({
