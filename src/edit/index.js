@@ -76,7 +76,12 @@ export function gebruikApi(a) { api = a; }
 export async function paginaVlakWacht(clientX, clientY, page) {
   const eerst = vlak(clientX, clientY, page);
   if (eerst) return eerst;
-  const p = page || (clientX === undefined ? (api?.getCurrentPage?.() || 1) : 0);
+  let p = page;
+  if (!p && clientX === undefined) p = api?.getCurrentPage?.() || 1;
+  if (!p && clientX !== undefined) {   // a screen point: the page under it
+    const w = document.elementFromPoint(clientX, clientY)?.closest?.('.page-wrapper');
+    p = parseInt(w?.dataset?.page, 10) || 0;
+  }
   if (p) { try { await api?.getPageInfo?.(p); } catch {} }
   return vlak(clientX, clientY, page);
 }
