@@ -199,6 +199,18 @@ function registreerEditProef(api) {
       handler: async (args) => { const r = await E.proef(api, args); werkEditBij(api); return r; },
     });
   } catch (e) { console.warn('[seed43] edit test command:', e); }
+  // The open document's id and revision, for the test command above (its revisionContext).
+  try { api.unregisterCommand?.('document_info'); } catch {}
+  try {
+    api.registerCommand({
+      name: 'document_info', title: 'Open document: id and revision',
+      description: 'The active document\'s id, revision, name, page count and current page. Give id and revision as revisionContext {documentId, documentRevision} to the commands that change the document.',
+      effect: 'read', timeoutMs: 10000,
+      inputSchema: { type: 'object', additionalProperties: false, properties: {} },
+      outputSchema: { type: 'object', properties: { id: { type: 'string' }, revision: { type: 'string' }, name: { type: 'string' }, pageCount: { type: 'integer' }, currentPage: { type: 'integer' } } },
+      handler: async () => { const d = api.getDocumentInfo?.() || {}; return { id: d.id || '', revision: String(d.revision ?? ''), name: d.name || '', pageCount: d.pageCount || 0, currentPage: d.currentPage || 0 }; },
+    });
+  } catch (e) { console.warn('[seed43] document_info command:', e); }
 }
 
 // ── Ribbon: which tools show (chosen in About) ───────────────────────────
