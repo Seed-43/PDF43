@@ -55,9 +55,9 @@ function vlak(clientX, clientY, page) {
     }
   } else if (page) {
     const cont = document.querySelector(`.page-wrapper[data-page="${page}"] .canvas-container-cont`);
-    // No offsetParent test: the continuous view's page boxes can be fixed-positioned, and then it is null
-    // although the page is on screen. A box without size is refused in vlakVanElement.
-    if (cont) return vlakVanElement(cont, page);
+    // A box left over from the continuous view is hidden (0 x 0): skip it and fall through to the single page canvas.
+    // (No offsetParent test: a fixed-positioned page box has none although it is on screen.)
+    if (cont) { const r = cont.getBoundingClientRect(); if (r.width > 0 && r.height > 0) return vlakVanElement(cont, page); }
   }
   const doekEl = document.getElementById('annotation-canvas');
   if (!doekEl || !doekEl.offsetParent) return null;
