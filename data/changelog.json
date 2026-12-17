@@ -25,7 +25,8 @@
         "Names as notes in saved PDFs is now off by default: Edge and other viewers showed a comment icon on every element. Turn it on in the drawer ⋮ menu if you want the notes.",
         "Delete area now also removes the white fill and edge lines the redaction leaves behind, so Edit no longer shows boxes you have to delete by hand.",
         "Delete area and Edit: the areas and outlines now follow the sheet when you scroll, pan, zoom or fit the view (they stayed where they were on screen).",
-        "Element tags (sections, bolts, members) now show in Edge and other viewers: the picture saved in the PDF covers the tag, which sits outside the body and was being cut off."
+        "Element tags (sections, bolts, members) now show in Edge and other viewers: the picture saved in the PDF covers the tag, which sits outside the body and was being cut off.",
+        "Bracing Tag: clicking in the box keeps the text so you can edit it (it was cleared to show the list); the full list of tags is on the ▼ button beside it."
       ]
     }
   },

@@ -680,18 +680,40 @@ function schaalVeld(el, ann, update, maat) {
   veld(el, 'Scale 1:', i);
 }
 
-/** A tag box whose list always shows every code (a datalist alone only shows
- *  the entries that match what is already typed, so the current tag hid the rest). */
+/** A tag box with a ▼ that opens the full list of codes. The text stays as it is
+ *  when you click in it, so you can edit it; the list is a button beside it (a
+ *  datalist only shows what matches the text, and clearing the box to show the
+ *  rest made the current tag impossible to edit). Returns the element to add. */
 function codeLijst(tag) {
-  tag.setAttribute('list', 'seed43-bracing-codes');
-  if (!document.getElementById('seed43-bracing-codes')) {
-    const dl = document.createElement('datalist'); dl.id = 'seed43-bracing-codes';
-    for (const c of BRACING_CODES) { const o = document.createElement('option'); o.value = c; dl.appendChild(o); }
-    document.body.appendChild(dl);
-  }
-  let oud = null;
-  tag.addEventListener('focus', () => { oud = tag.value; tag.placeholder = oud || tag.placeholder; tag.value = ''; });
-  tag.addEventListener('blur', () => { if (tag.value === '' && oud !== null) { tag.value = oud; } oud = null; });
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:relative;width:100%;';
+  tag.style.paddingRight = '22px';
+  const knop = document.createElement('button');
+  knop.type = 'button';
+  knop.textContent = '▼';
+  knop.title = 'Pick a tag from the list';
+  knop.style.cssText = 'position:absolute;right:2px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:inherit;font-size:10px;cursor:pointer;padding:2px 4px;';
+  let lijst = null;
+  const sluit = () => { lijst?.remove(); lijst = null; document.removeEventListener('mousedown', buiten, true); };
+  const buiten = (e) => { if (lijst && !lijst.contains(e.target) && e.target !== knop) sluit(); };
+  knop.addEventListener('click', () => {
+    if (lijst) { sluit(); return; }
+    lijst = document.createElement('div');
+    lijst.style.cssText = 'position:absolute;left:0;right:0;top:100%;z-index:10;max-height:220px;overflow-y:auto;background:#2b2b2b;color:#eee;border:1px solid #555;border-radius:4px;box-shadow:0 4px 12px rgba(0,0,0,.4);';
+    for (const c of BRACING_CODES) {
+      const r = document.createElement('div');
+      r.textContent = c;
+      r.style.cssText = 'padding:4px 8px;cursor:pointer;font-size:12px;';
+      r.addEventListener('mouseenter', () => { r.style.background = '#444'; });
+      r.addEventListener('mouseleave', () => { r.style.background = ''; });
+      r.addEventListener('click', () => { tag.value = c; tag.dispatchEvent(new Event('change', { bubbles: true })); sluit(); });
+      lijst.appendChild(r);
+    }
+    wrap.appendChild(lijst);
+    document.addEventListener('mousedown', buiten, true);
+  });
+  wrap.append(tag, knop);
+  return wrap;
 }
 
 /** Turn a pole brace bracket's strap, keeping the bracket still on the sheet. */
@@ -968,10 +990,10 @@ function bracingPaneel(el, ann, update, e, g) {
   const tag = document.createElement('input');
   tag.value = it.tag || '';
   tag.style.cssText = 'width:100%;box-sizing:border-box;';
-  codeLijst(tag);
+  const tagKist = codeLijst(tag);
   tag.addEventListener('change', () => zet((x) => { x.tag = tag.value.trim(); }));
   tag.title = 'The tag text. A | starts a new line.';
-  veld(el, 'Tag', tag);
+  veld(el, 'Tag', tagKist);
   const lengte = document.createElement('span');
   lengte.textContent = `${Math.round(g.L / g.k)} mm, shown as ${bracingLengte(g.L / g.k, it.round05).tekst}`;
   veld(el, 'Length', lengte);
@@ -1381,10 +1403,10 @@ function meervoudPaneel(api, anns, opnieuw) {
     groep(el, `Bracing (${brLijnen.length})`);
     const tag = document.createElement('input');
     tag.style.cssText = 'width:100%;box-sizing:border-box;';
-    codeLijst(tag);
+    const tagKist = codeLijst(tag);
     if (gelijk((i) => i.tag || '')) tag.value = itemsBr[0].tag || ''; else tag.placeholder = 'Mixed';
     tag.addEventListener('change', () => { const v = tag.value.trim(); if (v) brPas((i) => { i.tag = v; }); });
-    veld(el, 'Tag', tag);
+    veld(el, 'Tag', tagKist);
     const ja = (f) => (f ? '1' : '0');
     veld(el, 'Round down to', gedeeld(itemsBr.map((i) => ja(i.round05)), [['0', '0.01 m'], ['1', '0.05 m']], (v) => brPas((i) => { i.round05 = v === '1'; })));
     veld(el, 'Layout', gedeeld(itemsBr.map((i) => (i.noText ? '3' : i.dimOnly ? '4' : i.tagOnly ? '2' : i.above ? '1' : '0')), [['0', 'TAG (2.81m)'], ['1', 'Tag above length'], ['2', 'Tag only (no length)'], ['4', 'Length only (no tag)'], ['3', 'Off (no tag, no length)']],
