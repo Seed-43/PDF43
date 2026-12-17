@@ -15,6 +15,7 @@
 //   leesPaddle(page, rect)  -> Promise<{ tekst, hoogte }>   Paddle OCR of a box of a page (page points, top left),
 //                              the text in lines, and the typical word height in points. Loads the models on first use.
 //   paginaVlak(x, y, page)  -> where a page sits on screen: { page, ox, oy, s, rect } (x, y: a screen point; or page alone)
+//   paginaVlakWacht(x, y, page) -> Promise of the same; waits once for a page size that is not known yet
 //   volgBeeld(fn)           -> calls fn when the view scrolls or zooms; returns a function that stops it
 // (Field's Read area uses these: it draws the box and makes the text box, and asks
 // Paddle when Field's own reader cannot be reached.)
@@ -51,6 +52,7 @@ export function startKoppeling({ versie, herbouw, update, hulp = {} }) {
     versie,
     leesPaddle: hulp.leesPaddle,
     paginaVlak: hulp.paginaVlak,
+    paginaVlakWacht: hulp.paginaVlakWacht,
     volgBeeld: hulp.volgBeeld,
     voegToe(sectie) {
       if (!sectie || !ID.test(sectie.id || '')) throw new Error('seed43Koppeling: a section needs an id (a-z, 0-9, -)');

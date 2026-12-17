@@ -55,7 +55,9 @@ function vlak(clientX, clientY, page) {
     }
   } else if (page) {
     const cont = document.querySelector(`.page-wrapper[data-page="${page}"] .canvas-container-cont`);
-    if (cont && cont.offsetParent) return vlakVanElement(cont, page);
+    // No offsetParent test: the continuous view's page boxes can be fixed-positioned, and then it is null
+    // although the page is on screen. A box without size is refused in vlakVanElement.
+    if (cont) return vlakVanElement(cont, page);
   }
   const doekEl = document.getElementById('annotation-canvas');
   if (!doekEl || !doekEl.offsetParent) return null;
@@ -69,6 +71,15 @@ function vlak(clientX, clientY, page) {
 /** For Delete area: the page surface under a screen point (or of a page), and the app handle the mapping needs. */
 export const paginaVlak = vlak;
 export function gebruikApi(a) { api = a; }
+
+/** Same as paginaVlak, but waits once for a page width that is not known yet (the first call for a page asks for it). */
+export async function paginaVlakWacht(clientX, clientY, page) {
+  const eerst = vlak(clientX, clientY, page);
+  if (eerst) return eerst;
+  const p = page || (clientX === undefined ? (api?.getCurrentPage?.() || 1) : 0);
+  if (p) { try { await api?.getPageInfo?.(p); } catch {} }
+  return vlak(clientX, clientY, page);
+}
 
 /**
  * Calls `fn` whenever the sheet moves on screen: scrolling, panning, zooming

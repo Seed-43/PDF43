@@ -146,7 +146,7 @@ export async function activate(api) {
         versie: VERSIE,
         herbouw: () => { if (api.features?.ribbonTabs === true) bouwTab(api, aan); },
         update: (id, changes) => tab?.update(id, changes),
-        hulp: { leesPaddle: (page, rect) => leesPaddle(api, page, rect), paginaVlak: (x, y, page) => { E.gebruikApi(api); return E.paginaVlak(x, y, page); }, volgBeeld: (fn) => { E.gebruikApi(api); return E.volgBeeld(fn); } },
+        hulp: { leesPaddle: (page, rect) => leesPaddle(api, page, rect), paginaVlak: (x, y, page) => { E.gebruikApi(api); return E.paginaVlak(x, y, page); }, paginaVlakWacht: (x, y, page) => { E.gebruikApi(api); return E.paginaVlakWacht(x, y, page); }, volgBeeld: (fn) => { E.gebruikApi(api); return E.volgBeeld(fn); } },
       });
     } catch (e) { console.warn('[seed43] koppeling:', e); }
   }
