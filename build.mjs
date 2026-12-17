@@ -29,7 +29,9 @@ await build({
   // Web: imported from its real address, so import.meta.url is right as it is.
   define: WEB
     ? { __SEED43_WEB__: 'true' }
-    : { __SEED43_WEB__: 'false', 'import.meta.url': JSON.stringify('http://tauri.localhost/__seed43__/index.js') },
+    : { __SEED43_WEB__: 'false', 'import.meta.url': '__SEED43_URL__' },
+  // On the page's own origin (http://tauri.localhost on Windows, tauri://localhost on Linux), so ONNX Runtime uses its bundled module (a fixed Windows origin made Paddle fail on Linux).
+  banner: WEB ? {} : { js: "var __SEED43_URL__=(typeof location!=='undefined'&&location.origin&&location.origin!=='null'?location.origin:'http://tauri.localhost')+'/__seed43__/index.js';" },
   outfile: `${pkg}/index.js`, legalComments: 'eof',
 });
 if (!WEB) {

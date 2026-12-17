@@ -45,7 +45,7 @@ export function collabVervanger() {
   return [...secties.values()].find((s) => s.tab) || null;
 }
 
-export function startKoppeling({ versie, herbouw, update }) {
+export function startKoppeling({ versie, herbouw, update, hulp = {} }) {
   haken = { herbouw, update };
   window.seed43Koppeling = Object.freeze({
     versie,

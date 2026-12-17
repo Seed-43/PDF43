@@ -100,6 +100,7 @@ const tools = () => (WEB ? TOOLS.filter((t) => t.id !== 'ocr') : TOOLS);
 let stopDubbel = null;
 let stopVoorOpslaan = null;
 export async function activate(api) {
+  E.gebruikApi(api);   // the page-on-screen helpers need it before Edit has ever been used
   wachtOpPaginas(api);   // edits wait for a reloaded page instead of being refused
   stopDubbel = bewaakDubbeleIds(api);   // copies that share an id get one of their own
   // When the app offers it, refresh the elements just before each save, so old
@@ -145,7 +146,7 @@ export async function activate(api) {
         versie: VERSIE,
         herbouw: () => { if (api.features?.ribbonTabs === true) bouwTab(api, aan); },
         update: (id, changes) => tab?.update(id, changes),
-        hulp: { leesPaddle: (page, rect) => leesPaddle(api, page, rect), paginaVlak: (x, y, page) => E.paginaVlak(x, y, page), volgBeeld: (fn) => E.volgBeeld(fn) },
+        hulp: { leesPaddle: (page, rect) => leesPaddle(api, page, rect), paginaVlak: (x, y, page) => { E.gebruikApi(api); return E.paginaVlak(x, y, page); }, volgBeeld: (fn) => { E.gebruikApi(api); return E.volgBeeld(fn); } },
       });
     } catch (e) { console.warn('[seed43] koppeling:', e); }
   }
