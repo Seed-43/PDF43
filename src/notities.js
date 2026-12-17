@@ -25,7 +25,8 @@ export function zetNotities(aan) {
 
 /** `{ subject }` for a new or changed markup (always kept in the app). */
 export function metNotitie(naam) {
-  return naam ? { subject: naam } : {};
+  // Off: no note text at all, so nothing is left in the saved file to show as a comment icon.
+  return naam && notitiesAan() ? { subject: naam } : {};
 }
 
 /** Call at the start of a Seed43 render: leaves the name out of a saved or printed PDF when the option is off. */

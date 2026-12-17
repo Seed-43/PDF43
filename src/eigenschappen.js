@@ -18,6 +18,7 @@
 //   panel          Seed43 properties in the app's Properties panel; the drawer
 //                  keeps Elements, Stamps and Collab
 
+import { vernieuwElementen } from './vernieuw.js';
 import { notitiesAan, zetNotities } from './notities.js';
 import { stijl as formStijl } from './formulier.js';
 
@@ -308,6 +309,16 @@ function plaatsMenu(knop) {
   nl.append(nc, 'Names as notes in saved PDFs');
   nl.title = 'On: saved and printed PDFs carry each element\'s and stamp\'s name (310UB40.4) as a note, which Acrobat, Bluebeam and browsers show when it is clicked. Off: the name is left out of saved and printed PDFs; it stays on the element in Open PDF Studio.';
   m.appendChild(nl);
+  // Elements nobody changed keep the bytes the file had; this makes the next save write them all afresh.
+  const vl = document.createElement('label');
+  vl.style.cursor = 'pointer';
+  vl.textContent = 'Refresh elements for saving';
+  vl.title = 'Open PDF Studio keeps untouched elements exactly as the file had them, so notes saved earlier and tags cut off in other viewers stay. This touches every element once so the next save rewrites them (notes per the option above, tags inside the picture).';
+  vl.addEventListener('click', async () => {
+    vl.textContent = 'Refreshing...';
+    try { const k = await vernieuwElementen(api0); vl.textContent = `Refreshed ${k}: now save the PDF`; } catch (e) { vl.textContent = 'Could not refresh'; console.warn('[seed43] refresh:', e); }
+  });
+  m.appendChild(vl);
   if (lees(FOUT, '')) {
     const n = doc.createElement('div');
     n.style.cssText = 'padding:4px 10px;font-size:11px;opacity:.65;max-width:240px;';
