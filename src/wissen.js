@@ -395,7 +395,10 @@ export function startWissen(api, { klaar } = {}) {
   const uit = [];
   try { uit.push(api.onDocumentEvent('pageChanged', () => wijzig())); } catch {}
   try { uit.push(api.onDocumentEvent('scaleChanged', () => setTimeout(wijzig, 60))); } catch {}
-  const klok = setInterval(ververs, 400);
+  // The areas belong to this document: another tab, or this one closed, ends Delete area.
+  const docId = () => { try { return api.getDocumentInfo?.()?.id ?? null; } catch { return null; } };
+  const start = docId();
+  const klok = setInterval(() => { if (docId() !== start) stopWissen(); else ververs(); }, 400);
 
   // ── Delete ──
   async function uitvoeren() {
