@@ -10,7 +10,7 @@
 // The boxes are the app's own redaction areas (its tool draws them, hatched
 // red); Apply is the app's, pressed here.
 
-import { ringKleur, annotatieDoos } from './wissen-kies.js';
+import { ringKleur, annotatieDoos, objectenInDozen } from './wissen-kies.js';
 
 const BALK = 'seed43-wissen-balk';
 let balk = null;
@@ -118,6 +118,26 @@ export async function pasToe(api) {
 }
 
 
+/** Remove what the redaction itself left on the page: its fill and edge lines. */
+async function ruimOpgevuld(api, page, dozen) {
+  if (api.features?.pageObjects !== true || typeof api.readPageObjects !== 'function' || typeof api.removePageObjects !== 'function') return 0;
+  const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let poging = 0; poging < 3; poging++) {
+    try {
+      try { await api.waitForPageAnnotations?.(page); } catch {}
+      const r = await api.readPageObjects(page);
+      const uit = objectenInDozen(r.objects, dozen);
+      if (!uit.length) return 0;
+      await api.removePageObjects(page, uit.map((o) => ({ id: o.id })), { revision: r.revision });
+      return uit.length;
+    } catch (e) {
+      if (poging === 2) console.warn('[seed43] clean up after delete area:', e);
+      await wacht(300);
+    }
+  }
+  return 0;
+}
+
 export function startWissen(api, { klaar } = {}) {
   stopWissen(api);
   const eerder = new Set(merken(api).map((a) => a.id));
@@ -180,7 +200,10 @@ export function startWissen(api, { klaar } = {}) {
       api.applyAnnotationBatch(hier.map((a, i) => ({ op: 'update', id: a.id, changes: { overlayColor: kleuren[i] } })));
       api.redrawAnnotations?.();
     } catch (e) { console.warn('[seed43] delete areas:', e); }
-    const gelukt = behoud ? await pasBeschermd(api, huidig(), dozen) : await pasToe(api);
+    const pagina = huidig();
+    const gelukt = behoud ? await pasBeschermd(api, pagina, dozen) : await pasToe(api);
+    // The fill the redaction leaves would show in Edit as boxes to delete: take it out too.
+    if (gelukt) tekst.textContent = 'Cleaning up…', await ruimOpgevuld(api, pagina, dozen);
     if (!gelukt) tekst.textContent = 'Press Apply on the Comment tab to remove the areas.';
     else if (!nieuw().length) stopWissen(api);
   });

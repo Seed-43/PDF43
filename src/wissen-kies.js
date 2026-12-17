@@ -37,3 +37,17 @@ export function ringKleur(data, w, h, doos, dik = 3) {
   const hex = (v) => v.toString(16).padStart(2, '0');
   return `#${hex(med(r))}${hex(med(g))}${hex(med(b))}`;
 }
+
+/** Page objects (paths) that lie wholly inside one of the boxes, give or take
+ *  `marge` pt. After a redaction only the fill it paints is left in there, so
+ *  these are exactly what the redaction itself added. Text is never taken. */
+export function objectenInDozen(objecten, dozen, marge = 1.5) {
+  const uit = [];
+  for (const o of objecten || []) {
+    if (!o || o.kind !== 'path' || !Array.isArray(o.bbox)) continue;
+    const [x0, y0, x1, y1] = o.bbox;
+    const binnen = (d) => x0 >= d.x - marge && y0 >= d.y - marge && x1 <= d.x + d.width + marge && y1 <= d.y + d.height + marge;
+    if ((dozen || []).some(binnen)) uit.push(o);
+  }
+  return uit;
+}
