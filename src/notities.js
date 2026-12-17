@@ -1,10 +1,10 @@
-// Names as notes in saved PDFs (Seed43 drawer ⋮ menu, on by default).
+// Names as notes in saved PDFs (Seed43 drawer ⋮ menu, off by default).
 //
 // Seed43 elements and stamps always keep their name (subject) in Open PDF
 // Studio. When a PDF is saved or printed, Open PDF Studio writes each Seed43
 // markup as a PDF annotation whose note text is that name, and other viewers
 // (Acrobat, Bluebeam, browsers) pop the note up when it is clicked; some print
-// it. With the option off, the name is left out of the saved or printed file
+// it. With the option off (the default: Edge and other viewers show a comment icon for every note), the name is left out of the saved or printed file
 // only: it is blanked while that one markup is written and put straight back.
 //
 // The host has no save event for extensions. It draws each extension markup
@@ -16,7 +16,7 @@
 const SLEUTEL = 'seed43.pdfNotes';
 
 export function notitiesAan() {
-  try { return localStorage.getItem(SLEUTEL) !== '0'; } catch { return true; }
+  try { return localStorage.getItem(SLEUTEL) === '1'; } catch { return false; }
 }
 
 export function zetNotities(aan) {

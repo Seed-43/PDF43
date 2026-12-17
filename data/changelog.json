@@ -18,7 +18,8 @@
         "Bracing: the tag list now shows every code (including PLY BRACING and GIB BRACING) when you click the box; before it only showed entries matching the current tag.",
         "Multi-select: a change now starts from each element's current state, and one element that fails no longer stops the rest.",
         "After Delete area or Edit reloaded the document, older elements ignored dragging, Space and the form until cut and pasted. Edits now wait for the page to be ready.",
-        "Copied sheets and elements that shared an id (a copied page) ignored edits: changes landed on the other copy. Each copy now gets an id of its own, so dragging, Space, the form and sheet fields work on the sheet you are on."
+        "Copied sheets and elements that shared an id (a copied page) ignored edits: changes landed on the other copy. Each copy now gets an id of its own, so dragging, Space, the form and sheet fields work on the sheet you are on.",
+        "Names as notes in saved PDFs is now off by default: Edge and other viewers showed a comment icon on every element. Turn it on in the drawer ⋮ menu if you want the notes."
       ]
     }
   },
