@@ -18,3 +18,9 @@ export function regelsVanWoorden(woorden) {
   const h = w.map((x) => x.height).sort((a, b) => a - b);
   return { tekst, hoogte: h[Math.floor(h.length / 2)] };
 }
+
+/** A font size (pt) that fits `regels` lines in a box `hoogte` pt tall, when the engine gave no word heights. */
+export function lettergrootteVoorRegels(hoogte, regels) {
+  const n = Math.max(1, regels | 0);
+  return Math.max(6, Math.min(48, Math.round((hoogte / (n * 1.4)) * 2) / 2));
+}

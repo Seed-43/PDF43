@@ -105,6 +105,14 @@ export async function leesGebied(api, page, rect) {
   }));
 }
 
+/** A box of a page as a PNG (at most about 1600 px on the long side), for engines that read pictures. */
+export async function pngVan(api, page, rect) {
+  let info = api.getPageInfo?.(page); if (info?.then) info = await info;
+  const gebied = clampGebied(rect, { width: info?.width || rect.x + rect.width, height: info?.height || rect.y + rect.height });
+  const schaal = Math.min(4, Math.max(1.5, 1600 / Math.max(gebied.width, gebied.height)));
+  return api.renderPageTile(page, gebied, { scale: Math.min(schaal, 2000 / Math.max(gebied.width, gebied.height)) });
+}
+
 function clampGebied(r, page) {
   const x = Math.max(0, Math.min(page.width - 1, r.x)), y = Math.max(0, Math.min(page.height - 1, r.y));
   return { x, y, width: Math.max(1, Math.min(page.width - x, r.width)), height: Math.max(1, Math.min(page.height - y, r.height)) };

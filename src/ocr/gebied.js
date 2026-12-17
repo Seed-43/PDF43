@@ -4,8 +4,9 @@
 // Esc or Done stops.
 
 import { paginaVlak, gebruikApi, volgBeeld } from '../edit/index.js';
-import { leesGebied } from './engine.js';
-import { regelsVanWoorden } from './tekst.js';
+import { leesGebied, pngVan } from './engine.js';
+import { regelsVanWoorden, lettergrootteVoorRegels } from './tekst.js';
+import { veldOcr } from '../koppeling.js';
 
 const BALK = 'seed43-ocr-gebied-balk';
 let actief = null;
@@ -112,20 +113,43 @@ export function startOcrGebied(api) {
     e.preventDefault();
   }, { passive: false });
 
+  const FIELD_MS = 30000;
+  const metLimiet = (belofte, ms) => new Promise((ok, fout) => {
+    const t = setTimeout(() => fout(new Error('timed out')), ms);
+    belofte.then((v) => { clearTimeout(t); ok(v); }, (e) => { clearTimeout(t); fout(e); });
+  });
+
   async function lees(page, rect) {
     bezig++; toon();
     try {
-      const woorden = await leesGebied(api, page, rect);
-      const { tekst: gelezen, hoogte } = regelsVanWoorden(woorden);
+      let gelezen = null, fontSize = 0, via = 'Paddle OCR', veldMis = false;
+      // Field's reader first, only while it is connected with a licence; any failure falls back to Paddle.
+      const dienst = veldOcr();
+      if (dienst) {
+        try {
+          const tegel = await pngVan(api, page, rect);
+          const t = await metLimiet(Promise.resolve(dienst.lees(tegel.blob, {})), FIELD_MS);
+          if (typeof t !== 'string') throw new Error('no text answer');
+          gelezen = t.trim(); via = 'Field';
+          fontSize = lettergrootteVoorRegels(rect.height, gelezen.split('\n').length);
+        } catch (e) { console.warn('[seed43] Field OCR, using Paddle:', e); veldMis = true; gelezen = null; }
+      }
+      if (gelezen === null) {
+        const woorden = await leesGebied(api, page, rect);
+        const r = regelsVanWoorden(woorden);
+        gelezen = r.tekst;
+        // Text about as tall as the words it came from.
+        fontSize = Math.max(6, Math.min(48, Math.round(r.hoogte * 0.8 * 2) / 2));
+      }
       if (!gelezen) { melding = 'No text found in that box.'; return; }
-      // Text about as tall as the words it came from.
-      const fontSize = Math.max(6, Math.min(48, Math.round(hoogte * 0.8 * 2) / 2));
       await api.waitForPageAnnotations?.(page);
       await api.applyAnnotationBatch([{
         op: 'create',
         annotation: { type: 'textbox', page, ...rect, text: gelezen, fontSize, color: '#000000', fillColor: '#ffffff' },
       }]);
-      melding = 'Text box added. Drag another box, or Done.';
+      melding = via === 'Field'
+        ? 'Text box added (read by Field). Check it: that reader can misread a character. Drag another box, or Done.'
+        : `${veldMis ? 'Field not available, read with Paddle OCR. ' : ''}Text box added. Drag another box, or Done.`;
     } catch (e) {
       console.warn('[seed43] read area:', e);
       melding = `Could not read it: ${String(e?.message || e).slice(0, 90)}`;

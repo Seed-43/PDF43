@@ -11,6 +11,12 @@
 //   });
 //   k.update(itemId, changes); k.weg();
 //
+// A section may also offer services Seed43's own tools use when they can:
+//   diensten: { ocr: { beschikbaar(): boolean, lees(blob: PNG, { signal }): Promise<string> } }
+// Read area (ocr/gebied.js) asks `ocr` first, but only while beschikbaar() is
+// true (Field: signed in with a current licence). A throw, a timeout or false
+// means Paddle OCR reads it instead.
+//
 // Seed43 shows the items as a group of its own ribbon tab, and the tab in the
 // drawer instead of Collab. When the extension goes (k.weg, or it is switched
 // off), Seed43 puts everything back. When Seed43 itself goes it announces
@@ -30,6 +36,16 @@ export function koppelGroepen() {
     id: `ext-${s.id}`, label: s.label,
     items: ((typeof s.items === 'function' ? s.items() : s.items) || []).map((it) => ({ ...it, id: voorvoegsel(s.id, it.id) })),
   })).filter((g) => g.items.length);
+}
+
+/** The OCR service of an extension that is connected and licensed, or null. */
+export function veldOcr() {
+  for (const s of secties.values()) {
+    const d = s.diensten?.ocr;
+    if (!d || typeof d.lees !== 'function') continue;
+    try { if (d.beschikbaar?.() === true) return d; } catch {}
+  }
+  return null;
 }
 
 /** The section that stands in for Collab, if any (for the Collab ribbon button). */

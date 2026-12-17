@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { regelsVanWoorden } from '../src/ocr/tekst.js';
+import { regelsVanWoorden, lettergrootteVoorRegels } from '../src/ocr/tekst.js';
 
 const w = (text, left, top, height = 10) => ({ text, left, top, width: text.length * 6, height });
 
@@ -20,4 +20,11 @@ test('typical height is the middle one', () => {
 test('nothing read gives empty text', () => {
   assert.deepEqual(regelsVanWoorden([]), { tekst: '', hoogte: 0 });
   assert.deepEqual(regelsVanWoorden([w('  ', 0, 0)]), { tekst: '', hoogte: 0 });
+});
+
+test('font size follows the box height and the number of lines', () => {
+  assert.equal(lettergrootteVoorRegels(140, 10), 10);
+  assert.equal(lettergrootteVoorRegels(20, 1), 14.5);
+  assert.equal(lettergrootteVoorRegels(5, 3), 6);
+  assert.equal(lettergrootteVoorRegels(900, 1), 48);
 });
