@@ -66,6 +66,10 @@ function vlak(clientX, clientY, page) {
   return vlakVanElement(doekEl, huidig);
 }
 
+/** For Delete area: the page surface under a screen point (or of a page), and the app handle the mapping needs. */
+export const paginaVlak = vlak;
+export function gebruikApi(a) { api = a; }
+
 function naarPagina(e) {
   const laag = actief?.laag;
   if (laag) laag.style.pointerEvents = 'none';
