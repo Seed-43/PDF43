@@ -790,12 +790,19 @@ export function metLabelBounds(ann, b) {
     else tekst = labelNaam(el);
   } catch { return b; }
   if (!lp || !tekst) return b;
-  const w = tekst.length * LABEL_PT * 0.62 + 4, h = LABEL_PT + 4;
+  const w = tekst.length * LABEL_PT * 0.72 + 6, h = LABEL_PT + 4;
   const pts = [[b.x, b.y], [b.x + b.width, b.y + b.height]];
-  // Where the text can sit: around its centre, wide enough for a rotated member's label too.
-  const r = lp.verplaatst ? [w, h] : [Math.max(w, h), Math.max(w, h)];
-  pts.push([lp.x - r[0] / 2, lp.y - r[1] / 2], [lp.x + r[0] / 2, lp.y + r[1] / 2]);
-  if (lp.verplaatst) pts.push([lp.doel.x, lp.doel.y]);
+  if (lp.verplaatst) {
+    // Moved: the text starts at its point and runs away from the element (see tekenLeider).
+    const rechts = lp.x > lp.doel.x + 4, links = lp.x < lp.doel.x - 4;
+    const x0 = rechts ? lp.x - 2 : links ? lp.x - w : lp.x - w / 2;
+    const x1 = rechts ? lp.x + w : links ? lp.x + 2 : lp.x + w / 2;
+    pts.push([x0, lp.y - h / 2], [x1, lp.y + h / 2], [lp.doel.x, lp.doel.y]);
+  } else {
+    // At its place: around its centre, wide enough for a rotated member's label too.
+    const r = Math.max(w, h);
+    pts.push([lp.x - r / 2, lp.y - r / 2], [lp.x + r / 2, lp.y + r / 2]);
+  }
   const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
   const x = Math.min(...xs), y = Math.min(...ys);
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
