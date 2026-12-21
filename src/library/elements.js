@@ -1181,6 +1181,7 @@ export function startElementen(api) {
   // Maker's drawings for fixings; redraw what is on the page once they are in.
   laadCad(api, () => { try { api.redrawAnnotations?.(); } catch {} });
   registreerCatalogus(api);
+  registreerVeel(api);
   // Saved as PDF lines, not a picture per element (lijnen-opslaan.js).
   const metLijnen = (t) => ({ ...t, serializeToPdf: maakLijnenOpslag(t, { kanTeruggeven: () => api.features?.serializeToPdfAnnotation === true }) });
   api.registerAnnotationType(SECTIE, metLijnen(plaatsingsType(api, SECTIE)));
@@ -1568,4 +1569,77 @@ function registreerCatalogus(api) {
       handler: (args) => plaatsCatalogus(api, args),
     });
   } catch (e) { console.warn('[seed43] catalogue command:', e); }
+}
+
+// ── Test command: many elements for a file-size test ───────────────────────
+//
+// Seed43 › MCP tool ext_…__place_elements_test: lays `count` elements over the
+// first `pages` pages in a grid (sections, members and bolt groups from the
+// New Zealand library, one after another), one undo step. For checking how big
+// a saved PDF gets with many elements.
+
+const VEEL = 'place_elements_test';
+
+async function plaatsVeel(api, { count = 500, pages = 20, scale = 20 } = {}) {
+  const lib = await laadBibliotheek(api);
+  await laadCad(api);
+  const nz = (lib?.categories || []).filter((c) => !/^(au|za|uk)-/.test(c.id) && c.items?.length);
+  const secties = nz.filter((c) => c.kind === 'section');
+  const bouten = nz.find((c) => c.kind === 'bolt');
+  const n = Math.max(1, Math.min(5000, Math.round(count)));
+  const blz = Math.max(1, Math.min(api.getPageCount(), Math.round(pages)));
+  const schaal = { ptsPerMm: PT_PER_PAPER_MM / Math.max(1, scale), scaleText: `1:${Math.max(1, scale)}` };
+  const perBlad = Math.ceil(n / blz), kol = Math.ceil(Math.sqrt(perBlad * 1.4)), rij = Math.ceil(perBlad / kol);
+  const ops = [], soorten = { section: 0, member: 0, bolts: 0 };
+  for (let i = 0; i < n; i++) {
+    const page = 1 + (i % blz), plek = Math.floor(i / blz);
+    const info = await api.getPageInfo(page);
+    const vakW = info.width / kol, vakH = info.height / rij;
+    const x0 = (plek % kol) * vakW + vakW * 0.15, y0 = Math.floor(plek / kol) * vakH + vakH * 0.15;
+    const c = secties[i % secties.length], it = c.items[Math.floor(i / secties.length) % c.items.length];
+    if (i % 10 === 9 && bouten) {
+      const element = { bolt: kopie(bouten.items[i % bouten.items.length]), rows: 2, cols: 2, pitch: 70, gauge: 70, edgeX: 35, edgeY: 35, rotation: 0, plate: true, view: 'face', grip: 20, along: 'gauge', ...schaal };
+      const m = boutMaat(element);
+      ops.push({ op: 'create', annotation: { type: BOUTEN, page, x: x0, y: y0, width: m.w, height: m.h, element, ...metNotitie(element.bolt.name) } });
+      soorten.bolts++;
+    } else if (i % 3 === 1 && !BEVESTIGINGEN.includes(c.shape)) {
+      const keuze = { category: c.name, shape: c.shape, item: it, view: 'elevation', greep: 'A' };
+      const ann = lidAnnotatie(api, keuze, page, { x: x0, y: y0 + vakH * 0.3 }, { x: x0 + vakW * 0.7, y: y0 + vakH * 0.3 });
+      ops.push({ op: 'create', annotation: { ...ann, page } });
+      soorten.member++;
+    } else {
+      const element = { category: c.name, shape: c.shape, item: kopie(it), rotation: 0, label: true, catId: c.id, ...schaal };
+      const m = sectieMaat(element);
+      ops.push({ op: 'create', annotation: { type: SECTIE, page, x: x0, y: y0, width: m.w, height: m.h, element, ...metNotitie(it.name) } });
+      soorten.section++;
+    }
+  }
+  for (let p = 1; p <= blz; p++) await api.waitForPageAnnotations?.(p);
+  api.applyAnnotationBatch(ops);
+  api.redrawAnnotations?.();
+  return { ok: true, placed: ops.length, pages: blz, ...soorten };
+}
+
+function registreerVeel(api) {
+  if (typeof api.registerCommand !== 'function') return;
+  try { api.unregisterCommand?.(VEEL); } catch {}
+  try {
+    api.registerCommand({
+      name: VEEL,
+      title: 'Place many elements (test)',
+      description: 'For a file-size test: lays `count` Seed43 elements (sections, members, bolt groups from the New Zealand library) over the first `pages` pages of the open PDF in a grid, as one undo step.',
+      effect: 'mutate',
+      timeoutMs: 120000,
+      inputSchema: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          count: { type: 'integer', description: 'How many elements (default 500).' },
+          pages: { type: 'integer', description: 'Over how many pages, from page 1 (default 20).' },
+          scale: { type: 'number', description: 'Drawing scale 1:n (default 20).' },
+        },
+      },
+      outputSchema: { type: 'object', additionalProperties: true, properties: { ok: { type: 'boolean' }, placed: { type: 'integer' } } },
+      handler: (args) => plaatsVeel(api, args),
+    });
+  } catch (e) { console.warn('[seed43] many-elements command:', e); }
 }
