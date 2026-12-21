@@ -1,5 +1,27 @@
 [
   {
+    "version": "26.12.22",
+    "date": "2026-12-22",
+    "notes": {
+      "New": [
+        "Elements are saved in the PDF as lines, not as a picture per element: a drawing with hundreds of elements stays small (a test of 300 elements on a 7-sheet set: 11.7 MB with lines, 13.3 MB with pictures) and saves faster. They still reopen as editable elements. Older files change to lines on their next save; a rotated page, or anything the lines cannot draw, still saves a picture as before.",
+        "Delete area has its own placement stage: drag rectangles, or click the corners of any outline with Shape; click an area to move it, drag its corners to reshape it, and remove it with the x or the Delete key before anything is deleted.",
+        "Drawer menu: \"Refresh elements for saving\" touches every Seed43 element once and sets its note text (empty when Names as notes is off, the name when on), so the next save rewrites it: notes saved earlier go and tags come inside the saved picture. Open PDF Studio otherwise keeps untouched elements exactly as the file had them. With the option off, new elements carry no note text at all.",
+        "With an Open PDF Studio that has the before-save hook, elements are refreshed automatically just before each save: no need to press Refresh. (Without it, Refresh elements for saving in the drawer menu still works.)",
+        "Read area moves to the Seed43 Field extension (its own button on the Field tab), which reads with Field first and Paddle OCR as the fallback. Seed43 keeps the Paddle OCR and lends it, with the page-on-screen helpers, to Field.",
+        "Two test commands for add-on and file-size checks: document_info (the open document's id and revision) and place_elements_test (many elements over many pages)."
+      ],
+      "Fixed": [
+        "Names as notes in saved PDFs is now off by default: Edge and other viewers showed a comment icon on every element. Turn it on in the drawer ⋮ menu if you want the notes.",
+        "Delete area now also removes the white fill and edge lines the redaction leaves behind, so Edit no longer shows boxes you have to delete by hand.",
+        "Delete area and Edit: the areas and outlines now follow the sheet when you scroll, pan, zoom or fit the view (they stayed where they were on screen).",
+        "Element tags (sections, bolts, members) now show in Edge and other viewers: the picture saved in the PDF covers the tag, which sits outside the body and was being cut off.",
+        "Bracing Tag: clicking in the box keeps the text so you can edit it (it was cleared to show the list); the full list of tags is on the ▼ button beside it.",
+        "Page-on-screen helpers (used by Field's Read area) answer in the continuous view and after switching between continuous and single page; the Paddle OCR models load on Linux."
+      ]
+    }
+  },
+  {
     "version": "26.12.16",
     "date": "2026-12-16",
     "notes": {
@@ -12,22 +34,13 @@
         "Bracing: Line width (pt) makes the bracing line thicker, for one line or several selected at once. 0 keeps the standard thin line",
         "Bracing: Mask text puts a white box behind the tag so the lines under it do not show, for one line or several selected at once",
         "Delete area: Grow edges (pt, 2 by default) makes each box a little bigger on every side before deleting, so a line that runs along the edge of your box goes too instead of leaving a thin outline. 0 = exactly the box you drew",
-        "Bracing: Layout has Off (no tag, no length) and Length only (no tag) options (single and multi-select).",
-        "Delete area has its own placement stage: drag rectangles, or click the corners of any outline with Shape; click an area to move it, drag its corners to reshape it, and remove it with the x or the Delete key before anything is deleted.",
-        "Drawer menu: \"Refresh elements for saving\" touches every Seed43 element once and sets its note text (empty when Names as notes is off, the name when on), so the next save rewrites it: notes saved earlier go and tags come inside the saved picture. Open PDF Studio otherwise keeps untouched elements exactly as the file had them. With the option off, new elements carry no note text at all.",
-        "With an Open PDF Studio that has the before-save hook, elements are refreshed automatically just before each save: no need to press Refresh. (Without it, Refresh elements for saving in the drawer menu still works.)",
-        "Other extensions can use Paddle OCR through window.seed43Koppeling.leesPaddle(page, rect), and the page-on-screen helpers paginaVlak and volgBeeld (Field's Read area uses them)."
+        "Bracing: Layout has Off (no tag, no length) and Length only (no tag) options (single and multi-select)."
       ],
       "Fixed": [
         "Bracing: the tag list now shows every code (including PLY BRACING and GIB BRACING) when you click the box; before it only showed entries matching the current tag.",
         "Multi-select: a change now starts from each element's current state, and one element that fails no longer stops the rest.",
         "After Delete area or Edit reloaded the document, older elements ignored dragging, Space and the form until cut and pasted. Edits now wait for the page to be ready.",
-        "Copied sheets and elements that shared an id (a copied page) ignored edits: changes landed on the other copy. Each copy now gets an id of its own, so dragging, Space, the form and sheet fields work on the sheet you are on.",
-        "Names as notes in saved PDFs is now off by default: Edge and other viewers showed a comment icon on every element. Turn it on in the drawer ⋮ menu if you want the notes.",
-        "Delete area now also removes the white fill and edge lines the redaction leaves behind, so Edit no longer shows boxes you have to delete by hand.",
-        "Delete area and Edit: the areas and outlines now follow the sheet when you scroll, pan, zoom or fit the view (they stayed where they were on screen).",
-        "Element tags (sections, bolts, members) now show in Edge and other viewers: the picture saved in the PDF covers the tag, which sits outside the body and was being cut off.",
-        "Bracing Tag: clicking in the box keeps the text so you can edit it (it was cleared to show the list); the full list of tags is on the ▼ button beside it."
+        "Copied sheets and elements that shared an id (a copied page) ignored edits: changes landed on the other copy. Each copy now gets an id of its own, so dragging, Space, the form and sheet fields work on the sheet you are on."
       ]
     }
   },
