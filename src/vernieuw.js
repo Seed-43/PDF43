@@ -12,7 +12,7 @@ import { notitiesAan } from './notities.js';
 
 const ELEMENT = /^seed43(Member|Section|BoltGroup)$/;
 // Bump when what a save writes for an element changes, so Refresh redoes the ones already refreshed.
-const VERSIE = 3;
+const VERSIE = 4;   // 4: elements are saved as PDF lines (lijnen-opslaan.js)
 const naamVan = (e) => e.labelTekst || e.enkel?.name || e.item?.name || e.bolt?.name || '';
 
 /** Touch every Seed43 element in the document. Returns how many were touched. */
