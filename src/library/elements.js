@@ -15,6 +15,7 @@ import { metNotitie, zonderNotitieBijOpslaan } from '../notities.js';
 import { registreerEigenschappen, registreerMeervoud, bijEigenschappen, bijGeslotenEigenschappen } from '../eigenschappen.js';
 import { formulier, kop, groep, veld, waarde, tip } from '../formulier.js';
 import { maakMaatschets, maakBoutSchets } from './maatschets.js';
+import { maakLijnenOpslag } from './lijnen-opslaan.js';
 import { toonGids, gidsLink, toonEigenschappenHint } from './gids.js';
 
 /**
@@ -1180,9 +1181,11 @@ export function startElementen(api) {
   // Maker's drawings for fixings; redraw what is on the page once they are in.
   laadCad(api, () => { try { api.redrawAnnotations?.(); } catch {} });
   registreerCatalogus(api);
-  api.registerAnnotationType(SECTIE, plaatsingsType(api, SECTIE));
-  api.registerAnnotationType(BOUTEN, plaatsingsType(api, BOUTEN));
-  api.registerAnnotationType(LID, lidType(api));
+  // Saved as PDF lines, not a picture per element (lijnen-opslaan.js).
+  const metLijnen = (t) => ({ ...t, serializeToPdf: maakLijnenOpslag(t, { kanTeruggeven: () => api.features?.serializeToPdfAnnotation === true }) });
+  api.registerAnnotationType(SECTIE, metLijnen(plaatsingsType(api, SECTIE)));
+  api.registerAnnotationType(BOUTEN, metLijnen(plaatsingsType(api, BOUTEN)));
+  api.registerAnnotationType(LID, metLijnen(lidType(api)));
   // The forms go to the Seed43 Properties window (eigenschappen.js).
   registreerEigenschappen(api, SECTIE, sectiePaneel());
   registreerEigenschappen(api, BOUTEN, boutPaneel(api));
