@@ -11,6 +11,11 @@
 // Stamps tab and in the Collab tab, and both stay in step.
 //
 // The host has no "markup created" event, so new markups are spotted by id.
+//
+// The colour is not an undo step of its own: it is part of drawing the
+// markup, so one Ctrl+Z takes the markup away. Redo brings it back the way it
+// was drawn; it is then given its colour again.
+//
 // Locked markups (other people's, in a Seed43 Collab PDF) are never touched.
 
 export const QA_KLEUREN = [
@@ -34,6 +39,8 @@ let keuze = leesKeuze();
 let klok = null;
 let api = null, eigenType = null;
 let doc = null, bekend = new Set();
+let gekleurd = new Map();        // id -> { oud, nieuw, weg }: markups given a colour here
+let gereed = new Set();          // pages whose own markups are all in (pages load late)
 const houders = new Set();       // who started the watcher (stamps, collab)
 const balken = new Set();        // redraw functions of the bars on show
 let stoelBron = () => null;      // this PC's seat in the shared PDF on show
@@ -87,18 +94,53 @@ function tik() {
   const k = huidig();
   const lijst = api.getAnnotations?.() || [];
   const d = api.getDocumentInfo?.()?.id || null;
-  if (d !== doc) { doc = d; bekend = new Set(lijst.map((a) => a.id)); return; }
-  if (!k?.kleur) { for (const a of lijst) bekend.add(a.id); return; }
-  const ops = [];
+  if (d !== doc) { doc = d; bekend = new Set(lijst.map((a) => a.id)); gekleurd = new Map(); gereed = new Set(); wachtOpPagina(api.getCurrentPage?.()); return; }
+  let opnieuw = herstelNaRedo(lijst);
+  wachtOpPagina(api.getCurrentPage?.());
+  if (!k?.kleur) { for (const a of lijst) bekend.add(a.id); if (opnieuw) api.redrawAnnotations?.(); return; }
   for (const a of lijst) {
     if (bekend.has(a.id)) continue;
     bekend.add(a.id);
+    // The file's own markups on a page that is still loading are not yours.
+    if (!wachtOpPagina(a.page)) continue;
     if (a.locked || a.type === eigenType || String(a.type).startsWith('seed43')) continue;
     const kleur = /highlight/i.test(a.type) && k.markeer ? k.markeer : k.kleur;
-    ops.push({ op: 'update', id: a.id, changes: { color: kleur, strokeColor: kleur, subject: a.subject ? a.subject : qaNaam(k) } });
+    const nieuw = { color: kleur, strokeColor: kleur, subject: a.subject ? a.subject : qaNaam(k) };
+    gekleurd.set(a.id, { oud: { color: a.color, strokeColor: a.strokeColor }, nieuw, weg: false });
+    Object.assign(a, nieuw);
+    opnieuw = true;
   }
-  if (ops.length) { try { api.applyAnnotationBatch(ops); api.redrawAnnotations?.(); } catch (e) { console.warn('[seed43 qa]', e); } }
+  if (opnieuw) { try { api.redrawAnnotations?.(); } catch (e) { console.warn('[seed43 qa]', e); } }
 }
+
+/** A markup that went (undo) and came back as it was first drawn (redo): its colour again. */
+function herstelNaRedo(lijst) {
+  if (!gekleurd.size) return false;
+  const nu = new Map(lijst.map((a) => [a.id, a]));
+  let iets = false;
+  for (const [id, g] of gekleurd) {
+    const a = nu.get(id);
+    if (!a) { g.weg = true; continue; }
+    if (g.weg && a.color === g.oud.color && a.strokeColor === g.oud.strokeColor) { Object.assign(a, g.nieuw); iets = true; }
+    g.weg = false;
+  }
+  return iets;
+}
+
+/** Are the page's own markups in? If not, wait for them and count them as known. */
+function wachtOpPagina(p) {
+  if (!p || gereed.has(p) || typeof api.waitForPageAnnotations !== 'function') return true;
+  if (wachtend.has(`${doc}/${p}`)) return false;
+  const bij = doc, sleutel = `${doc}/${p}`;
+  wachtend.add(sleutel);
+  Promise.resolve().then(() => api.waitForPageAnnotations(p)).then(() => {
+    if (doc !== bij) return;
+    for (const a of api.getAnnotations?.() || []) if (a.page === p) bekend.add(a.id);
+    gereed.add(p);
+  }).catch(() => { if (doc === bij) gereed.add(p); }).finally(() => wachtend.delete(sleutel));
+  return false;
+}
+const wachtend = new Set();
 
 /** Start the watcher (once for the extension; `wie` names the starter). */
 export function startQa(a, type, wie) {

@@ -52,9 +52,9 @@ const GIDSEN = {
       ${TOETS(110, 92, 'Enter', 0.72, 0.95)}
     </svg>`,
     stappen: [
-      'Drag end <b>A</b> or <b>B</b> to stretch it, the midpoint to move it. Grips snap to ends, edges and corners.',
+      'Drag end <b>A</b> or <b>B</b> to stretch it, the midpoint to move it. Grips snap to other elements and to the drawing\'s lines (hold <kbd>Alt</kbd>: free).',
       'Hold <kbd>Shift</kbd> while dragging to keep it square (<kbd>Tab</kbd> turns it).',
-      '<kbd>Space</kbd> turns it 90°. <kbd>Enter</kbd> places another the same.',
+      '<kbd>Space</kbd> turns it 90° (all of them, with several selected). <kbd>Enter</kbd> places another the same.',
       'Seed43 Properties: change the size, view, line (centre or edge), pieces and label.',
     ],
   },
@@ -67,8 +67,8 @@ const GIDSEN = {
       ${TOETS(110, 92, 'Space', 0.72, 0.95)}
     </svg>`,
     stappen: [
-      'Drag the centre grip to move it; it snaps to member ends, edges and corners.',
-      '<kbd>Space</kbd> turns it 90°. <kbd>Enter</kbd> places another the same.',
+      'Drag the centre grip to move it; it snaps to other elements and to the drawing\'s lines (hold <kbd>Alt</kbd>: free).',
+      '<kbd>Space</kbd> turns it 90° (all of them, with several selected). <kbd>Enter</kbd> places another the same.',
       'Seed43 Properties: Change element (size or category), View (section, elevation or plan member), pieces and label.',
     ],
   },
@@ -82,7 +82,7 @@ const GIDSEN = {
       ${SLEEP(100, 58, 180, 58)}
     </svg>`,
     stappen: [
-      'Drag the centre grip to move the group; it snaps to member ends, edges and corners.',
+      'Drag the centre grip to move the group; it snaps to other elements and to the drawing\'s lines (hold <kbd>Alt</kbd>: free).',
       'Seed43 Properties: bolt, rows, columns, pitch p, gauge g, edges ex and ey (see the key), view, nuts and washers.',
       '<kbd>Enter</kbd> places another group with the same layout.',
     ],

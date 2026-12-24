@@ -5,11 +5,12 @@
 // Placing a member works like the line tool: click point A, then point B
 // (press-drag-release also works). Ctrl or Shift keeps it horizontal or
 // vertical, both keys together also allow 45 degrees. While placing or
-// dragging a grip, points snap to other elements' grips: member ends A and
-// B, midpoints and centre lines, and section and bolt group centres. A
+// dragging a grip, points snap to other elements' grips (member ends A and
+// B, midpoints and centre lines, section and bolt group centres) and to the
+// drawing's own lines (tekening.js); Alt held: no snapping. A
 // selected element shows its grips: drag A or B to stretch a member, the
-// midpoint or centre to move. Space rotates the selected element (or the
-// one being placed) by 90 degrees.
+// midpoint or centre to move. Space rotates the selected elements (each about
+// its own middle), or the one being placed, by 90 degrees.
 
 import { metNotitie, zonderNotitieBijOpslaan } from '../notities.js';
 import { registreerEigenschappen, registreerMeervoud, bijEigenschappen, bijGeslotenEigenschappen } from '../eigenschappen.js';
@@ -158,7 +159,7 @@ export function puntenPerMm(api, page, x, y, denom = 10) {
 
 let plaatsing = null;   // the element being placed (tool overrides)
 let lidStart = null;    // first click of a member: { x, y, page, druk: { cx, cy } | null }
-let laatste = null;     // last pointer: { cx, cy, ctrlKey, shiftKey, metaKey }
+let laatste = null;     // last pointer: { cx, cy, ctrlKey, shiftKey, metaKey, altKey }
 let richting = null;    // locked direction with Shift / Ctrl: { stap, hoek }
 let geselecteerd = null;   // id of the selected Seed43 element
 
@@ -208,7 +209,13 @@ function haaksMetSnap(api, page, vast, x, y, stap, radius, uitsluit) {
   const ux = Math.cos(richting.hoek), uy = Math.sin(richting.hoek);
   // Along the locked line, either way from the fixed point.
   const t0 = (x - vast.x) * ux + (y - vast.y) * uy;
-  const s = zoekSnap(api, page, x, y, radius, uitsluit);
+  let s = laatste?.altKey ? null : zoekSnap(api, page, x, y, radius, uitsluit);
+  // A line of the drawing: stop where the square line meets it.
+  if (s?.lijn) {
+    const { x1, y1, x2, y2 } = s.lijn, n = ux * (y2 - y1) - uy * (x2 - x1);
+    const op = Math.abs(n) > 0.05 * Math.hypot(x2 - x1, y2 - y1) ? ((x1 - vast.x) * (y2 - y1) - (y1 - vast.y) * (x2 - x1)) / n : null;
+    s = op !== null && Math.abs(op - t0) < radius * 2 ? { ...s, x: vast.x + ux * op, y: vast.y + uy * op } : null;
+  }
   if (!s) return { x: vast.x + ux * t0, y: vast.y + uy * t0, snap: null, haaks: stap };
   const t = (s.x - vast.x) * ux + (s.y - vast.y) * uy;
   return { x: vast.x + ux * t, y: vast.y + uy * t, snap: { ...s, tekst: `${s.tekst} (square)` }, haaks: stap };
@@ -382,7 +389,7 @@ function greepPunt(api, ann, soort, p) {
     const vast = soort === 'A' ? { x: ann.endX, y: ann.endY } : { x: ann.startX, y: ann.startY };
     return haaksMetSnap(api, ann.page, vast, p.x, p.y, stap, SNAP_PX / p.s, ann.id);
   }
-  const snap = zoekSnap(api, ann.page, p.x, p.y, SNAP_PX / p.s, ann.id);
+  const snap = laatste?.altKey ? null : zoekSnap(api, ann.page, p.x, p.y, SNAP_PX / p.s, ann.id);
   return snap ? { x: snap.x, y: snap.y, snap } : { x: p.x, y: p.y, snap: null };
 }
 
@@ -490,7 +497,7 @@ function startLus(api) {
 }
 
 function onthoudAanwijzer(e) {
-  laatste = { cx: e.clientX, cy: e.clientY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, metaKey: e.metaKey };
+  laatste = { cx: e.clientX, cy: e.clientY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, metaKey: e.metaKey, altKey: e.altKey };
 }
 
 function luisteraars(api) {
@@ -559,6 +566,12 @@ function luisteraars(api) {
       // Keys let go (or the other one added): the direction is free again.
       if (e.type === 'keyup' || haaksStap(e) !== richting?.stap) richting = null;
       startLus(api);
+      return;
+    }
+    // Alt while dragging a grip: free of snapping.
+    if (e.key === 'Alt' && laatste) {
+      laatste.altKey = e.type === 'keydown';
+      if (greepSleep) { e.preventDefault(); startLus(api); }
       return;
     }
     if (e.type !== 'keydown') return;
@@ -815,7 +828,7 @@ function sectiePaneel() {
         (v) => werkBij(ann, update, sectieMaat, (x) => { x.item = { ...x.item }; if (v === '1') x.item.blocking = true; else delete x.item.blocking; })));
     }
     sectieGegevens(el, e.shape, e.item);
-    el.appendChild((() => { const t = tip('Drag the centre grip to move it; it snaps to member ends, edges and corners. Space turns it 90°, Enter places another the same.'); t.appendChild(gidsLink('sectie-sel')); return t; })());
+    el.appendChild((() => { const t = tip('Drag the centre grip to move it; it snaps to other elements and the drawing\'s lines (Alt: free). Space turns it 90°, Enter places another the same.'); t.appendChild(gidsLink('sectie-sel')); return t; })());
     return el;
   };
 }
@@ -1048,17 +1061,31 @@ export function plaatsBracing(api) {
 
 // ── Space bar: turn the selected element (or the one being placed) ────────
 
+/** The selected Seed43 elements: one or several, never locked ones. */
+export function gekozenElementen(api, enkel) {
+  let sel = null;
+  try { sel = api.getSelectedAnnotations?.(); } catch {}
+  const ids = new Set(Array.isArray(sel) && sel.length ? sel.map((a) => a.id) : enkel ? [enkel] : []);
+  return ids.size ? api.getAnnotations().filter((a) => ids.has(a.id) && ONZE.includes(a.type) && a.element && !a.locked) : [];
+}
+
+/** Turn all of them in one undo step, each about its own middle. */
 function draaiGeselecteerd(api, stap) {
-  const ann = api.getAnnotations().find((a) => a.id === geselecteerd);
-  if (!ann?.element) return false;
+  const ops = gekozenElementen(api, geselecteerd).map((ann) => ({ op: 'update', id: ann.id, changes: draaiWijziging(ann, stap) }));
+  if (!ops.length) return false;
+  api.applyAnnotationBatch(ops);
+  api.redrawAnnotations?.();
+  return true;
+}
+
+/** What turning one element by `stap` degrees changes. */
+export function draaiWijziging(ann, stap) {
   const changes = {};
   // A bracing line flips to the other side instead of turning.
   if (ann.type === LID && ann.element.shape === 'bracing') {
     const element = kopie(ann.element);
     element.item = { ...element.item, flip: !element.item?.flip };
-    api.applyAnnotationBatch([{ op: 'update', id: ann.id, changes: { element } }]);
-    api.redrawAnnotations?.();
-    return true;
+    return { element };
   }
   if (ann.type === LID) {
     const mx = (ann.startX + ann.endX) / 2, my = (ann.startY + ann.endY) / 2;
@@ -1077,9 +1104,7 @@ function draaiGeselecteerd(api, stap) {
     const m = maat(element);
     Object.assign(changes, { element, x: cx - m.w / 2, y: cy - m.h / 2, width: m.w, height: m.h });
   }
-  api.applyAnnotationBatch([{ op: 'update', id: ann.id, changes }]);
-  api.redrawAnnotations?.();
-  return true;
+  return changes;
 }
 
 /** F: mirror a fixing (the one being placed, or the selected one). */
@@ -1132,7 +1157,7 @@ function spatieToets(api) {
       }
       return;
     }
-    if (geselecteerd && draaiGeselecteerd(api, stap)) { e.preventDefault(); e.stopPropagation(); }
+    if (api.getCurrentTool?.() === 'select' && draaiGeselecteerd(api, stap)) { e.preventDefault(); e.stopPropagation(); }
   };
 }
 

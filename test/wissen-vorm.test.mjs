@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rechthoek, omlijsting, binnen, vergroot, puntBij, objectenInVormen, verschuif } from '../src/wissen-vorm.js';
+import { rechthoek, omlijsting, binnen, vergroot, puntBij, verschuif } from '../src/wissen-vorm.js';
 
 test('rechthoek and omlijsting round trip, whichever corner is dragged first', () => {
   const r = rechthoek(50, 40, 10, 20);
@@ -35,17 +35,6 @@ test('puntBij and verschuif', () => {
   assert.equal(puntBij(r, 9.5, 0.4, 2), 1);
   assert.equal(puntBij(r, 5, 5, 2), -1);
   assert.deepEqual(verschuif(r, 1, 2)[0], [1, 2]);
-});
-
-test('objectenInVormen: only paths wholly inside, inside the outline and not just its box', () => {
-  const L = [[0, 0], [20, 0], [20, 10], [10, 10], [10, 20], [0, 20]];
-  const objecten = [
-    { id: 'p:1', kind: 'path', bbox: [1, 1, 5, 5] },
-    { id: 'p:2', kind: 'path', bbox: [12, 12, 18, 18] },   // in the notch
-    { id: 'p:3', kind: 'path', bbox: [1, 1, 19, 9] },
-    { id: 't:4', kind: 'text', bbox: [1, 1, 5, 5] },
-  ];
-  assert.deepEqual(objectenInVormen(objecten, [L]).map((o) => o.id), ['p:1', 'p:3']);
 });
 
 import { metLabelBounds } from '../src/library/draw.js';

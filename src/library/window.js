@@ -153,6 +153,16 @@ const CSS = `
 .s43l-voet .groep{display:flex;align-items:center;gap:6px;}
 .s43l-dialoog{position:fixed;inset:0;z-index:3100;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;}
 .s43l-dialoog>div{width:min(700px,92vw);padding:14px;display:flex;flex-direction:column;gap:8px;border-radius:8px;}
+.s43l-dialoog>.s43l-klein{width:min(400px,92vw);height:auto;max-height:86vh;padding:16px;gap:12px;}
+.s43l-klein>b{font-size:14px;}
+.s43l-velden{display:flex;flex-direction:column;gap:8px;overflow:auto;padding:2px;}
+.s43l-veld{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:8px;}
+.s43l-vink{display:flex;align-items:center;gap:8px;}
+.s43l-vink .zacht{margin-left:auto;}
+.s43l-klein .zacht{color:var(--zacht);font-size:11.5px;}
+.s43l-fout{color:#c0392b;}
+.s43l-fout:empty{display:none;}
+.s43l-dvoet{display:flex;gap:6px;justify-content:flex-end;}
 `;
 
 function zorgVoorCss() {
@@ -177,6 +187,11 @@ function knop(tekst, actie, klasse = '', titel = '') {
   if (titel) b.title = titel;
   b.addEventListener('click', actie);
   return b;
+}
+
+/** "d, b, grade" to column names: no empty ones, none twice, and not "name". */
+export function leesKolommen(tekst) {
+  return [...new Set(String(tekst || '').split(/[,;\t\n]/).map((k) => k.trim()).filter((k) => k && k.toLowerCase() !== 'name'))];
 }
 
 /** CSV or tab-separated text (pasted from Excel) to rows of cells. */
@@ -564,26 +579,6 @@ export async function openBibliotheek(api) {
     zijVoet.style.display = 'none';
   }
 
-  function nieuweCategorie() {
-    const naam = prompt('Name of the new category (e.g. Anchors):'); if (!naam) return;
-    const soort = (prompt('Kind: section, bolt or table', 'section') || 'table').toLowerCase().trim();
-    const k = SOORTEN[soort] ? soort : 'table';
-    let shape;
-    if (k === 'section') {
-      const v = (prompt(`Shape: ${Object.keys(VORMEN).join(', ')}`, nav.groep === 'Timber' ? 'rect' : 'I') || 'I').trim();
-      shape = VORMEN[v] ? v : 'I';
-    }
-    const id = naam.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString(36).slice(-4);
-    const fields = k === 'bolt' ? ['d', 'category', 'hole', 'minEdge', 'minPitch'] : ['rect', 'glulam', 'lvl'].includes(shape) ? ['d', 'b', 'grade', 'treatment'] : ['d', 'b'];
-    const c = { id, name: naam, kind: k, fields, items: [] };
-    if (shape) c.shape = shape;
-    if (nav.groep && !['Steel', 'Timber', 'Fixings', 'Bolts', 'Reference tables'].includes(nav.groep)) c.group = nav.groep;
-    if (nav.regio && nav.regio !== 'New Zealand') c.region = nav.regio;
-    lib.categories.push(c);
-    ui.weergave = 'lijst'; bewaarUi(ui);
-    markeer(); gaNaar({ catId: id });
-  }
-
   // ── Main area ──
   function tekenWerk() {
     resultaat = zoekResultaat();
@@ -804,13 +799,7 @@ export async function openBibliotheek(api) {
       knop('+ Row', () => { c.items.push({ name: 'New' }); gekozen = { catId: c.id, i: c.items.length - 1 }; markeer(); zoek = ''; zoekInvoer.value = ''; tekenWerk(); const v = werkVak.querySelector('.s43l-lijst'); if (v) v.scrollTop = 1e9; }),
       knop('Duplicate row', () => { const g = gekozenItem(); if (!g || g.c !== c) return; c.items.splice(gekozen.i + 1, 0, { ...g.it, name: `${g.it.name} copy` }); gekozen.i++; markeer(); tekenWerk(); }),
       knop('Delete row', () => { const g = gekozenItem(); if (!g || g.c !== c) return; if (!confirm(`Delete the row "${g.it.name}"?`)) return; c.items.splice(gekozen.i, 1); gekozen = null; markeer(); tekenAlles(); }),
-      knop('+ Column', () => { const k = (prompt('Column name (e.g. grade):') || '').trim(); if (!k || c.fields.includes(k) || k === 'name') return; c.fields.push(k); markeer(); tekenWerk(); }),
-      knop('Delete column', () => {
-        const k = (prompt(`Column to delete (${c.fields.join(', ')}):`) || '').trim();
-        if (!k || !c.fields.includes(k)) return;
-        if (!confirm(`Delete the column "${k}" and its values in ${c.items.length} rows?`)) return;
-        c.fields = c.fields.filter((f) => f !== k); for (const it of c.items) delete it[k]; markeer(); tekenWerk();
-      }),
+      knop('Columns', () => kolommenVenster(c), '', 'Add or remove columns'),
       knop('Import CSV', () => csvImport(c), '', 'Paste a table from Excel or a CSV file'),
       knop('Delete category', () => {
         if (!confirm(`Delete the category "${c.name}" and its ${c.items.length} rows?`)) return;
@@ -818,6 +807,58 @@ export async function openBibliotheek(api) {
       }),
     );
     werkVak.appendChild(rk);
+  }
+
+  /** Every column with a tick (off: it goes, with its values), and one box to add more. */
+  function kolommenVenster(c) {
+    dialoog(`Columns of ${c.name}`, 'Save', (f) => {
+      const vinken = c.fields.map((k) => {
+        const n = c.items.filter((it) => it[k] !== undefined && it[k] !== '').length;
+        const l = maak('label', 's43l-vink'), v = maak('input');
+        v.type = 'checkbox'; v.checked = true;
+        const t = maak('span', '', k), m = maak('span', 'zacht', n ? `${n} value${n === 1 ? '' : 's'}` : 'empty');
+        v.addEventListener('change', () => { t.style.textDecoration = v.checked ? '' : 'line-through'; m.textContent = v.checked ? (n ? `${n} value${n === 1 ? '' : 's'}` : 'empty') : (n ? `goes, with ${n} value${n === 1 ? '' : 's'}` : 'goes'); });
+        l.append(v, t, m); f.vak.append(l);
+        return [k, v];
+      });
+      const nieuw = f.veld('Add', maak('input')); nieuw.placeholder = 'e.g. grade, finish';
+      f.uitleg('Untick a column to remove it. Separate new columns with commas.');
+      setTimeout(() => nieuw.focus(), 0);
+      return () => {
+        const weg = vinken.filter(([, v]) => !v.checked).map(([k]) => k);
+        const bij = leesKolommen(nieuw.value).filter((k) => !c.fields.includes(k));
+        if (!weg.length && !bij.length) return null;
+        c.fields = [...c.fields.filter((k) => !weg.includes(k)), ...bij];
+        for (const it of c.items) for (const k of weg) delete it[k];
+        markeer(); tekenWerk();
+        return null;
+      };
+    });
+  }
+
+  /** One small form. `bouw` adds the fields and returns what OK does: null when done, or what is wrong. */
+  function dialoog(titel, ok, bouw) {
+    const vak = maak('div', 's43l-dialoog'), doos = maak('div', 's43l s43l-klein');
+    doos.setAttribute('role', 'dialog'); doos.setAttribute('aria-label', titel);
+    const velden = maak('div', 's43l-velden'), fout = maak('div', 's43l-fout'), voet = maak('div', 's43l-dvoet');
+    fout.setAttribute('role', 'alert');
+    const weg = () => { vak.remove(); venster.focus({ preventScroll: true }); };
+    const klaar = bouw({
+      vak: velden,
+      veld(naam, el) { const l = maak('label', 's43l-veld'); l.append(maak('span', '', naam), el); velden.append(l); return el; },
+      uitleg(t) { velden.append(maak('div', 'zacht', t)); },
+    });
+    const doe = () => { const f = klaar(); if (f) fout.textContent = f; else weg(); };
+    voet.append(knop('Cancel', weg), knop(ok, doe, 'prim'));
+    doos.append(maak('b', '', titel), velden, fout, voet);
+    vak.append(doos);
+    vak.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); weg(); }
+      else if (e.key === 'Enter' && !/^(BUTTON|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); doe(); }
+    });
+    document.body.append(vak);
+    velden.querySelector('input,select')?.focus();
   }
 
   function csvImport(c) {

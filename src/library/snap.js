@@ -5,6 +5,7 @@
 
 import { sectieMaat, boutMaat, sectieVorm, lidGeometrie, labelPlek } from './draw.js';
 import { bracingTagPunt } from './bracing.js';
+import { zoekOpTekening } from './tekening.js';
 
 export const SECTIE = 'seed43Section';
 export const BOUTEN = 'seed43BoltGroup';
@@ -81,8 +82,9 @@ export function snapPunten(ann) {
   return [];
 }
 
-/** Nearest grip within radius (page points), else the nearest point on a
- *  member's centre line, else null. `uitsluit` = id to leave out. */
+/** Nearest grip within radius (page points), else an end, middle or crossing
+ *  of the drawing's own lines, else the nearest point on a member's centre
+ *  line or on a line of the drawing, else null. `uitsluit` = id to leave out. */
 export function zoekSnap(api, page, x, y, radius, uitsluit) {
   let best = null, bestD = radius;
   const leden = [];
@@ -95,6 +97,8 @@ export function zoekSnap(api, page, x, y, radius, uitsluit) {
     }
   }
   if (best) return { ...best, tekst: GREEP_NAAM[best.soort] };
+  const blad = zoekOpTekening(api, page, x, y, radius);
+  if (blad && !blad.zacht) return blad;
   bestD = radius * 0.7;
   for (const a of leden) {
     const dx = a.endX - a.startX, dy = a.endY - a.startY, L2 = dx * dx + dy * dy;
@@ -104,7 +108,7 @@ export function zoekSnap(api, page, x, y, radius, uitsluit) {
     const d = Math.hypot(px - x, py - y);
     if (d <= bestD) { best = { x: px, y: py, soort: 'line', id: a.id, tekst: GREEP_NAAM.line }; bestD = d; }
   }
-  return best;
+  return best || blad;
 }
 
 /** Keep the direction from (ax, ay) to (x, y) horizontal or vertical

@@ -17,7 +17,7 @@ const zonderOcr = {
   setup(b) {
     b.onResolve({ filter: /[\\/]ocr[\\/]engine\.js$|^\.\/ocr\/engine\.js$/ }, () => ({ path: 'ocr-stub', namespace: 'seed43' }));
     b.onLoad({ filter: /.*/, namespace: 'seed43' }, () => ({
-      contents: 'export async function registreerOcr() {}\nexport async function stopOcr() {}\n', loader: 'js',
+      contents: 'export async function registreerOcr() {}\nexport async function stopOcr() {}\nexport async function leesPaddle() { return null; }\n', loader: 'js',
     }));
   },
 };

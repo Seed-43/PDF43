@@ -29,7 +29,7 @@ On the sheet:
 
 - **Sections, fixings and bolt groups:** click to place. Space turns the element by 90 degrees.
 - **Members (elevation or plan):** click point A, then point B, like the line tool; a live preview shows the member and its length. Hold **Ctrl** or **Shift** to keep it horizontal or vertical. **by** in the footer sets the grip you place by: End A, Midpoint or End B.
-- **Snapping:** points snap to member ends, midpoints and centre lines, and to section and bolt group centres; otherwise the app's own snap (PDF lines, grid) is used.
+- **Snapping:** points snap to member ends, midpoints and centre lines, to section and bolt group centres, and to the drawing's own lines (ends, middles, crossings, along a line). Hold Alt while dragging a grip to place it freely. The app's Object snap and Snap to PDF content settings switch the drawing's lines off.
 - **Grips:** select an element to see its grips. Drag an end to stretch a member, the midpoint or centre to move it. One drag is one undo step.
 - **Properties:** change the element, its scale, view, label and pieces. Fixings with a maker's drawing (MiTek CAD, drawn 1:1) switch between Plan, Front and Side, or use a simple outline instead. A Multi-Brace strap takes any length.
 

@@ -66,15 +66,3 @@ export function puntBij(pts, x, y, tol) {
   pts.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d <= bd) { bd = d; best = i; } });
   return best;
 }
-
-/** Page objects (paths) that lie wholly inside one of the outlines. Text is never taken. */
-export function objectenInVormen(objecten, vormen) {
-  const uit = [];
-  for (const o of objecten || []) {
-    if (!o || o.kind !== 'path' || !Array.isArray(o.bbox)) continue;
-    const [x0, y0, x1, y1] = o.bbox;
-    const hoeken = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-    if (vormen.some((v) => hoeken.every(([x, y]) => binnen(v, x, y)))) uit.push(o);
-  }
-  return uit;
-}

@@ -20,6 +20,7 @@ import { maakStempelLijst } from './panel.js';
 import { laadProfiel, profielWaarden } from './profile.js';
 import { maakQa, stopQa } from './qa.js';
 import { legePdf } from './pdf.js';
+import { kiesPad, naamVan, voorstelNaam } from './nieuw-pdf.js';
 import { startInPlaats, stopInPlaats } from './inplace.js';
 import { revVeld, revRijen, revLijst, revIndex, volgendeRev, metRevs } from './revs.js';
 
@@ -193,18 +194,24 @@ function naarAchter(api) {
 /** A new PDF of `aantal` pages, the sheet's size, with the sheet on every page. */
 export async function nieuwePdfVanBlad(api, familie, aantal = 1) {
   const T = window.__TAURI__;
-  if (!T?.fs || !T?.path || !T?.event) { alert('This needs the Open PDF Studio desktop app.'); return; }
-  const naam = `${familie.name.replace(/[\\/:*?"<>|]/g, '_')} - ${new Date().toISOString().slice(0, 10)} ${Date.now().toString(36).slice(-4)}.pdf`;
-  const map = (await T.path.tempDir()).replace(/[\\/]$/, '');
-  const pad = `${map}/${naam}`;
-  await T.core.invoke('allow_fs_scope', { path: pad });
-  await T.fs.writeFile(pad, legePdf(familie.width || 595, familie.height || 842, aantal));
+  if (!T?.fs || !T?.path || !T?.event || !T?.dialog?.save) { alert('This needs the Open PDF Studio desktop app.'); return; }
+  let pad;
+  try {
+    pad = await kiesPad(T, voorstelNaam(familie.name));
+    if (!pad) return;   // cancelled: nothing is made
+    await T.core.invoke('allow_fs_scope', { path: pad });
+    await T.fs.writeFile(pad, legePdf(familie.width || 595, familie.height || 842, aantal));
+  } catch (e) {
+    alert(`The new PDF could not be saved there: ${e?.message || e}`);
+    return;
+  }
+  const naam = naamVan(pad), was = api.getDocumentInfo?.()?.id;
   await T.event.emit('open-files', [pad]);
   // Wait for the new tab, then put the sheet on every page.
   for (let i = 0; i < 100; i++) {
     await new Promise((r) => setTimeout(r, 150));
     const info = api.getDocumentInfo?.();
-    if (info?.name === naam && api.getPageCount() === aantal) {
+    if (info?.name === naam && info.id !== was && api.getPageCount() === aantal) {
       await laadAllePaginas(api);
       await plaatsBlad(api, familie, 'all');
       return;

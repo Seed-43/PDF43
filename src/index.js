@@ -21,7 +21,7 @@ import { startStamps, bladVenster } from './stamps/index.js';
 import { startElementen, stopElementen, plaatsBracing } from './library/elements.js';
 import { openBibliotheek } from './library/window.js';
 import { openAbout, VERSIE } from './about.js';
-import { startWissen, stopWissen } from './wissen.js';
+import { startWissen, stopWissen, isWissenAan, kanWissen } from './wissen.js';
 import { autoLink, samenvatting } from './links/index.js';
 import * as E from './edit/index.js';
 import * as melding from './links/melding.js';
@@ -38,7 +38,6 @@ const ICOON_EIGENSCHAPPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="curren
 const ICOON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="m13 7 4 4"/><path d="M15 20h5"/></svg>';
 const ICOON_LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="7" r="3.5"/><path d="M3 7h7"/><circle cx="17.5" cy="17" r="3.5"/><path d="M14 17h7"/><path d="M9 10.5l5.5 3"/><path d="M12.5 14l2 -0.5 -0.6 -2"/></svg>';
 const ICOON_BLAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 15h9"/><path d="M12 15v4"/><path d="M16 15v4"/><path d="M12 17h9"/></svg>';
-const ICOON_WISSEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
 const ICOON_ABOUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></svg>';
 
 const ICOON_STEMPEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="9" rx="1.5"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/><path d="M6 15h12"/></svg>';
@@ -116,8 +115,8 @@ export async function activate(api) {
   } catch (e) { console.warn('[seed43] before-save hook:', e); }
   hertekenOveral(api);   // changes show at once in continuous view too
   E.zetMelder(() => werkEditBij(api));
-  // Edit's "Delete area": leave Edit, draw boxes, come back to Edit when done.
-  E.zetGebiedWisser(() => startWissen(api, { klaar: () => { if (E.kan(api) && !E.isAan()) { E.wisselEdit(api); werkEditBij(api); } } }));
+  // Edit is greyed out while no drawing is open.
+  try { api.onDocumentEvent('documentChanged', () => setTimeout(() => werkEditBij(api), 50)); } catch {}
   registreerEditProef(api);
   if (WEB) {
     webStandaard();
@@ -158,14 +157,17 @@ export async function activate(api) {
 // ── Edit PDF: select, delete and move the lines and text of the sheet ─────
 
 function editItems(api) {
-  const kan = E.kan(api), aan = E.isAan(), n = E.aantal();
-  const nodig = kan ? null : 'Needs a newer Open PDF Studio (with page objects for plug-ins)';
+  const kan = kanWissen(api) && E.kan(api), open = !!api.getDocumentInfo?.();
+  const nodig = !kan ? 'Needs a newer Open PDF Studio (with page objects for plug-ins)' : !open ? 'Open a PDF first' : null;
   return [
-    { type: 'action', id: 'edit-pdf', label: { en: 'Edit', nl: 'Bewerken' }, icon: ICOON_EDIT, size: 'large', active: aan, disabled: !!nodig,
-      title: nodig || 'Edit the sheet like a drawing: click a line or text, or drag a box, then Delete or Move in the bar at the top, or Delete area to draw boxes over the sheet. Esc leaves.',
-      onRun: () => { if (E.kan(api)) { E.wisselEdit(api); werkEditBij(api); } } },
+    { type: 'action', id: 'edit-pdf', label: { en: 'Edit', nl: 'Bewerken' }, icon: ICOON_EDIT, size: 'large', active: isWissenAan() || E.isAan(), disabled: !!nodig,
+      title: nodig || 'Change the sheet itself: click a line, text or picture, or drag a box round things, then Delete or Move. What is marked shows in red. Markups stay. Esc leaves.',
+      onRun: () => { const was = isWissenAan() || E.isAan(); uitWissen(); if (!was) startWissen(api, { klaar: () => werkEditBij(api) }); werkEditBij(api); } },
   ];
 }
+
+/** Leave Edit, whichever stage it is in (marking or moving). */
+function uitWissen() { stopWissen(); E.stopEdit(); }
 
 function werkEditBij(api) {
   for (const it of editItems(api)) { try { tab?.update(it.id, { active: it.active, disabled: it.disabled, title: it.title }); } catch {} }

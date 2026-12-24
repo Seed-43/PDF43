@@ -1,5 +1,33 @@
 [
   {
+    "version": "26.12.24",
+    "date": "2026-12-24",
+    "notes": {
+      "New": [
+        "Edit is one tool: click a line, text or picture, or drag a box (Shape: any outline). What is marked shows in red; then Delete takes it off the sheet, or Move drags it to a new place. No question to answer and no jump to another tab.",
+        "At the edge: Cut lines cuts what sticks out of an area at its edge, Leave whole leaves those things alone.",
+        "Areas on several pages are deleted together, and one Ctrl+Z puts everything back.",
+        "Pictures can be deleted and moved. A picture stored in strips counts as one (Alt takes one strip).",
+        "The Edit bar is one slim row that can be dragged aside and stays where it is put.",
+        "Grips and new elements snap to the drawing's own lines: ends, middles, crossings and along a line. Hold Alt while dragging a grip to place it freely.",
+        "Element Library, List view: Columns adds and removes columns in one small form, instead of typing names into pop-up boxes."
+      ],
+      "Fixed": [
+        "Markups and Seed43 elements are never touched by Delete. Before, a polyline or cloud markup in the area was deleted even with Keep markups on, and answering No to the question could still delete lines.",
+        "Thumbnails, page buttons, document tabs and the middle mouse button keep working while Edit is open.",
+        "New PDF from a sheet asks where to save, starting in the folder of the open drawing. Before, it was made in the computer's temp folder, where Save also put it.",
+        "Edit is greyed out while no drawing is open, instead of showing an error.",
+        "Space turns every selected element, each about its own middle, in one undo step. Before, only one turned.",
+        "QA colours: one Ctrl+Z takes back a markup you drew. Before, the first only took back its colour. Markups already in the PDF keep their colour on pages that load late."
+      ],
+      "Changed": [
+        "The separate Delete area is gone: it is part of Edit.",
+        "Keep markups and Grow edges are gone: markups always stay, and a line within 2 pt of an area's edge goes with it.",
+        "Cutting at the edge, pictures and several pages in one step need an Open PDF Studio with clearPageAreas. Without it only whole lines and texts go, page by page."
+      ]
+    }
+  },
+  {
     "version": "26.12.22",
     "date": "2026-12-22",
     "notes": {

@@ -9,6 +9,10 @@
 // a new place (api.movePageObjects), arrow keys nudge it. Every change is
 // one undo step in Open PDF Studio.
 
+import { pakObject, merkPlaatjes, inDoos as objectenInDoos } from './kiezen.js';
+import { maakVersleepbaar, BALK_TEKST } from './balk.js';
+import { laatSchuiven, overBlad } from './schuiven.js';
+
 let api = null;
 let actief = null;         // the session while Edit is on
 let melder = () => {};     // tells index.js to update the ribbon buttons
@@ -132,7 +136,7 @@ function maatDoek() {
 function tekenObject(ctx, o, s, kleur, sub, d = [0, 0]) {
   ctx.strokeStyle = kleur;
   ctx.fillStyle = kleur;
-  if (o.kind === 'text') {
+  if (o.kind !== 'path') {
     ctx.globalAlpha = 0.18;
     ctx.beginPath();
     o.quad.forEach(([x, y], i) => (i ? ctx.lineTo(x + d[0], y + d[1]) : ctx.moveTo(x + d[0], y + d[1])));
@@ -183,90 +187,10 @@ function teken() {
 
 // ── Picking ────────────────────────────────────────────────────────────────
 
-function afstandTotStuk(px, py, ax, ay, bx, by) {
-  const vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy;
-  const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2)) : 0;
-  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
-}
-function inVeelhoek(pts, x, y) {
-  let in_ = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, yi] = pts[i], [xj, yj] = pts[j];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) in_ = !in_;
-  }
-  return in_;
-}
-const oppervlak = (b) => Math.max(0.01, (b[2] - b[0]) * (b[3] - b[1]));
-
 /** What is under a page point: { obj, sub } (sub = subpath index), or null. */
-function pak(p, alleenStuk) {
-  const tol = TOL_PX / p.s;
-  let best = null, bestD = Infinity;
-  let tekst = null, vulling = null;
-  for (const o of actief.objecten) {
-    const b = o.bbox;
-    if (p.x < b[0] - tol || p.x > b[2] + tol || p.y < b[1] - tol || p.y > b[3] + tol) continue;
-    if (o.kind === 'text') {
-      if (inVeelhoek(o.quad, p.x, p.y) && (!tekst || oppervlak(b) < oppervlak(tekst.bbox))) tekst = o;
-      continue;
-    }
-    for (const sp of o.subpaths) {
-      for (const [x1, y1, x2, y2] of sp.segments) {
-        const dd = afstandTotStuk(p.x, p.y, x1, y1, x2, y2);
-        if (dd < bestD) { bestD = dd; best = { obj: o, sub: sp.index }; }
-      }
-      if (o.fill && sp.closed && !vulling) {
-        const pts = sp.segments.map((s) => [s[0], s[1]]);
-        if (pts.length > 2 && inVeelhoek(pts, p.x, p.y)) vulling = { obj: o, sub: sp.index };
-      }
-    }
-  }
-  if (best && bestD <= tol) return alleenStuk ? best : { obj: best.obj, sub: null };
-  if (tekst) return { obj: tekst, sub: null };
-  // A fill only when nothing else is there: the smallest one wins.
-  if (vulling) {
-    let klein = vulling;
-    for (const o of actief.objecten) {
-      if (o.kind !== 'path' || !o.fill || oppervlak(o.bbox) >= oppervlak(klein.obj.bbox)) continue;
-      for (const sp of o.subpaths) {
-        const pts = sp.segments.map((s) => [s[0], s[1]]);
-        if (sp.closed && pts.length > 2 && inVeelhoek(pts, p.x, p.y)) { klein = { obj: o, sub: sp.index }; break; }
-      }
-    }
-    return alleenStuk ? klein : { obj: klein.obj, sub: null };
-  }
-  return null;
-}
-
-function snijdt(ax, ay, bx, by, r) {
-  // Segment against rectangle [x0, y0, x1, y1].
-  const binnen = (x, y) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
-  if (binnen(ax, ay) || binnen(bx, by)) return true;
-  const kruist = (p1, p2, p3, p4) => {
-    const d = (a, b, c) => (c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0]);
-    const d1 = d(p3, p4, p1), d2 = d(p3, p4, p2), d3 = d(p1, p2, p3), d4 = d(p1, p2, p4);
-    return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
-  };
-  const A = [ax, ay], B = [bx, by];
-  const h = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
-  for (let i = 0; i < 4; i++) if (kruist(A, B, h[i], h[(i + 1) % 4])) return true;
-  return false;
-}
-
-function inDoos(start, eind) {
-  const r = [Math.min(start[0], eind[0]), Math.min(start[1], eind[1]), Math.max(start[0], eind[0]), Math.max(start[1], eind[1])];
-  const raakt = eind[0] < start[0];
-  const binnen = (b) => b[0] >= r[0] && b[1] >= r[1] && b[2] <= r[2] && b[3] <= r[3];
-  const uit = [];
-  for (const o of actief.objecten) {
-    if (binnen(o.bbox)) { uit.push(o); continue; }
-    if (!raakt) continue;
-    if (o.bbox[2] < r[0] || o.bbox[0] > r[2] || o.bbox[3] < r[1] || o.bbox[1] > r[3]) continue;
-    if (o.kind === 'text') { uit.push(o); continue; }
-    if (o.subpaths.some((sp) => sp.segments.some(([a, b, c, d]) => snijdt(a, b, c, d, r)))) uit.push(o);
-  }
-  return uit;
-}
+const pak = (p, alleenStuk) => pakObject(actief.objecten, p.x, p.y, TOL_PX / p.s, alleenStuk);
+/** A box drawn right to left also takes what it touches. */
+const inDoos = (start, eind) => objectenInDoos(actief.objecten, start, eind, eind[0] < start[0]);
 
 const sleutel = (o, sub) => (sub == null ? o.id : `${o.id}#${sub}`);
 
@@ -291,11 +215,14 @@ async function lees(page) {
   const nr = ++a.leesNr;
   meld('Reading the drawing…');
   try {
-    const r = await api.readPageObjects(page);
+    const r = await api.readPageObjects(page, { images: true });
     if (!actief || a.leesNr !== nr) return;
+    const maat = await Promise.resolve(api.getPageInfo?.(page)).catch(() => null);
+    if (!actief || a.leesNr !== nr) return;
+    a.objecten = merkPlaatjes(r.objects || [], maat?.width, maat?.height);
     a.page = page;
     a.revisie = r.revision;
-    a.objecten = r.objects || [];
+    if (a.bericht === 'Reading the drawing…') { a.bericht = null; clearTimeout(a.berichtTijd); }
     meld();
   } catch (e) {
     meld(`Could not read the drawing: ${e?.message || e}`);
@@ -332,8 +259,9 @@ export async function verwijder() {
     await lees(a.page);
     const d = [];
     if (r.texts) d.push(`${r.texts} text`);
+    if (r.images) d.push(`${r.images} picture${r.images === 1 ? '' : 's'}`);
     if (r.subpaths) d.push(`${r.subpaths} line${r.subpaths === 1 ? '' : 's'}`);
-    meld(`Deleted ${d.join(' and ') || 'nothing'}. Ctrl+Z undoes it.`);
+    meld(`Deleted ${d.join(', ') || 'nothing'}. Ctrl+Z undoes it.`);
   } catch (e) {
     meld(foutTekst(e));
     await bijgewerkt();
@@ -353,7 +281,7 @@ async function verplaats(dx, dy) {
     for (const o of objs) {
       const n = a.objecten.find((x) => x.kind === o.kind && Math.abs(x.bbox[0] - (o.bbox[0] + dx)) < 0.05 && Math.abs(x.bbox[1] - (o.bbox[1] + dy)) < 0.05
         && Math.abs(x.bbox[2] - (o.bbox[2] + dx)) < 0.05 && Math.abs(x.bbox[3] - (o.bbox[3] + dy)) < 0.05
-        && (o.kind === 'text' ? x.text === o.text : x.subpaths.length === o.subpaths.length));
+        && (o.kind === 'text' ? x.text === o.text : o.kind === 'image' || x.subpaths.length === o.subpaths.length));
       if (n) a.keuze.set(n.id, { obj: n, sub: null });
     }
     meld(`Moved ${objs.length} object${objs.length === 1 ? '' : 's'} ${fmt(dx)}, ${fmt(dy)} pt. Ctrl+Z undoes it.`);
@@ -368,12 +296,14 @@ function foutTekst(e) {
   const c = e?.code || '';
   if (c === 'PAGE_OBJECTS_STALE') return 'The sheet changed: read again, select again.';
   if (c === 'PAGE_OBJECTS_FONT_UNKNOWN') return 'This text uses a font whose widths are unknown: it cannot be taken out without moving the rest of its line.';
+  if (c === 'PAGE_OBJECTS_CLIPPED') return 'Nothing moved: this is drawn together with something beside it. Press Done, drag a box round all of it, and move that.';
   if (c === 'PAGE_OBJECTS_UNSUPPORTED') return `Not possible here: ${e.detail || e.message}`;
   return `Could not change the sheet: ${e?.message || e}`;
 }
 
 export function zetVerplaatsen(aan) {
   if (!actief) return false;
+  if (actief.terug && !aan) { klaarMetVerplaatsen(); return false; }
   actief.verplaatsModus = aan ?? !actief.verplaatsModus;
   if (actief.laag) actief.laag.style.cursor = actief.verplaatsModus ? 'move' : 'default';
   meld(actief.verplaatsModus ? (actief.keuze.size ? 'Drag to move the selection (Shift: straight). Arrow keys nudge 1 pt, Shift+arrow 10 pt.' : 'Select something first, then drag it.') : undefined);
@@ -398,17 +328,18 @@ function bovenkantPaginas(terugval) {
 function maakBalk(sluit, boven) {
   const b = document.createElement('div');
   b.setAttribute('data-seed43', 'edit-bar');
-  b.style.cssText = `position:fixed;left:50%;top:${Math.round(boven) + 12}px;transform:translateX(-50%);z-index:2147483001;background:#fff;color:#222;border:1px solid #c8ccd1;`
-    + 'border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:6px 8px 6px 14px;font:12px system-ui,sans-serif;display:flex;gap:10px;align-items:center;max-width:80vw;';
+  b.style.cssText = `position:fixed;left:50%;transform:translateX(-50%);z-index:2147483001;background:#fff;color:#222;border:1px solid #c8ccd1;`
+    + 'border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:5px 8px 5px 12px;font:12px system-ui,sans-serif;display:flex;gap:8px;align-items:center;max-width:94vw;box-sizing:border-box;';
   const tekst = document.createElement('span');
-  const knop = (t, fn, titel) => { const k = document.createElement('button'); k.textContent = t; k.title = titel || ''; k.style.cssText = 'font:inherit;padding:3px 10px;border:1px solid #c8ccd1;border-radius:7px;background:#f5f5f5;cursor:pointer;'; k.addEventListener('click', fn); return k; };
+  tekst.style.cssText = BALK_TEKST;
+  const knop = (t, fn, titel) => { const k = document.createElement('button'); k.textContent = t; k.title = titel || ''; k.style.cssText = 'font:inherit;padding:3px 10px;border:1px solid #c8ccd1;border-radius:7px;background:#f5f5f5;color:inherit;cursor:pointer;white-space:nowrap;'; k.addEventListener('click', fn); return k; };
   const del = knop('Delete', () => verwijder(), 'Delete the selection from the PDF (Delete key)');
   const mv = knop('Move', () => zetVerplaatsen(), 'Drag the selection to a new place (M)');
-  const gebied = knop('Delete area', () => { stopEdit(); melder(); gebiedWisser(); }, 'Draw boxes over the sheet and delete everything inside from the PDF. Keep markups leaves markups and Seed43 elements alone.');
   const x = knop('Close', sluit, 'Leave Edit PDF (Esc)');
-  b.append(tekst, del, mv, gebied, x);
+  b.append(tekst, del, mv, x);
   document.body.appendChild(b);
-  return { el: b, tekst, del, mv };
+  const los = maakVersleepbaar(b, tekst, 'seed43.editBalk', Math.round(boven) + 6);
+  return { el: b, tekst, del, mv, x, los };
 }
 
 function meld(t) {
@@ -417,7 +348,7 @@ function meld(t) {
   if (t) { a.bericht = t; clearTimeout(a.berichtTijd); a.berichtTijd = setTimeout(() => { a.bericht = null; meld(); }, 6000); }
   const n = a.keuze.size;
   a.balk.tekst.textContent = a.bericht || (a.verplaatsModus
-    ? `Move: ${n} selected. Drag to move, arrows nudge. M or Esc stops moving.`
+    ? `Move: ${n} selected. Drag to move, arrows nudge. ${a.terug ? 'Done or Esc goes back.' : 'M or Esc stops moving.'}`
     : `Edit PDF: ${n ? `${n} selected` : 'click a line or text, or drag a box'}. Shift adds, Ctrl toggles, Alt takes one piece.`);
   a.balk.del.disabled = !n;
   a.balk.mv.style.background = a.verplaatsModus ? '#dbeafe' : '#f5f5f5';
@@ -426,8 +357,6 @@ function meld(t) {
 // ── On and off ─────────────────────────────────────────────────────────────
 
 export function zetMelder(fn) { melder = fn || (() => {}); }
-let gebiedWisser = () => {};   // starts Delete area (wissen.js); set by index.js
-export function zetGebiedWisser(fn) { gebiedWisser = fn || (() => {}); }
 
 export function wisselEdit(a) {
   if (actief) { stopEdit(); return false; }
@@ -445,7 +374,7 @@ export function wisselEdit(a) {
   if (boven > 0) laag.style.top = `${boven}px`;
   document.body.appendChild(laag);
   actief = { doek, laag, page: api.getCurrentPage?.() || 1, objecten: [], revisie: null, keuze: new Map(), hover: null, sleep: null, leesNr: 0, bezig: false, verplaatsModus: false };
-  actief.balk = maakBalk(() => { stopEdit(); melder(); }, bovenkantPaginas(boven));
+  actief.balk = maakBalk(() => { if (actief?.terug) klaarMetVerplaatsen(); else { stopEdit(); melder(); } }, bovenkantPaginas(boven));
   maatDoek();
 
   laag.addEventListener('pointerdown', async (e) => {
@@ -495,7 +424,14 @@ export function wisselEdit(a) {
       const hoe = sl.ctrl ? 'wissel' : sl.shift ? 'toe' : 'nieuw';
       if (hoe === 'nieuw') actief.keuze.clear();
       for (const o of inDoos(sl.start, sl.nu)) kies(o, null, hoe === 'wissel' ? 'wissel' : 'toe');
-    } else if (sl.klik) kies(sl.klik.obj, sl.klik.sub, sl.ctrl ? 'wissel' : sl.shift ? 'toe' : 'nieuw');
+    } else if (sl.klik) {
+      kies(sl.klik.obj, sl.klik.sub, sl.ctrl ? 'wissel' : sl.shift ? 'toe' : 'nieuw');
+      // A picture stored in strips is one picture (Alt: only the strip).
+      if (sl.klik.obj.groep && !sl.alt) {
+        const aan = actief.keuze.has(sl.klik.obj.id);
+        for (const o of actief.objecten) if (o !== sl.klik.obj && sl.klik.obj.groep.includes(o.id)) { if (aan) kies(o, null, 'toe'); else actief.keuze.delete(o.id); }
+      }
+    }
     else if (!sl.ctrl && !sl.shift) actief.keuze.clear();
     meld(); teken(); melder();
   });
@@ -507,6 +443,7 @@ export function wisselEdit(a) {
     laag.style.pointerEvents = '';
     e.preventDefault();
   }, { passive: false });
+  laatSchuiven(laag);
 
   const toets = (e) => {
     if (!actief || /input|textarea|select/i.test(e.target?.tagName || '')) return;
@@ -521,7 +458,7 @@ export function wisselEdit(a) {
       if (actief.verplaatsModus) zetVerplaatsen(false);
       else if (actief.keuze.size) { actief.keuze.clear(); meld(); teken(); melder(); }
       else { stopEdit(); melder(); }
-    } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); verwijder(); }
+    } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); if (!actief.terug) verwijder(); }
     else if (e.key === 'm' || e.key === 'M') { e.preventDefault(); zetVerplaatsen(); }
     else if (e.key.startsWith('Arrow') && actief.keuze.size) {
       e.preventDefault(); e.stopPropagation();
@@ -538,8 +475,9 @@ export function wisselEdit(a) {
   const uit = [];
   try { uit.push(api.onDocumentEvent('pageChanged', () => bijgewerkt(api.getCurrentPage?.() || actief?.page))); } catch {}
   try { uit.push(api.onDocumentEvent('scaleChanged', () => setTimeout(teken, 60))); } catch {}
-  try { uit.push(api.onDocumentEvent('documentChanged', () => bijgewerkt())); } catch {}
+  try { uit.push(api.onDocumentEvent('documentChanged', () => { if (actief?.terug || !api.getDocumentInfo?.()) { stopEdit(); melder(); } else bijgewerkt(); })); } catch {}
   uit.push(volgBeeld(() => teken()));
+  uit.push(overBlad(laag, doek));
   actief.opruimen = () => {
     window.removeEventListener('keydown', toets, true);
     cont?.removeEventListener('scroll', opnieuw);
@@ -551,13 +489,42 @@ export function wisselEdit(a) {
   return true;
 }
 
+/** Leave the move stage and go back to marking (see startVerplaatsen). */
+function klaarMetVerplaatsen() {
+  const terug = actief?.terug;
+  stopEdit();
+  terug?.();
+  melder();   // after going back: the Edit button stays lit
+}
+
+/**
+ * The Move button of Edit (wissen.js): drag these whole objects of a page to
+ * a new place. Done or Esc calls `terug`.
+ */
+export async function startVerplaatsen(a, { page, ids }, terug) {
+  stopEdit();
+  if (!wisselEdit(a)) return false;
+  const zelf = actief;
+  zelf.terug = terug;
+  zelf.balk.del.style.display = zelf.balk.mv.style.display = 'none';
+  zelf.balk.x.textContent = 'Done';
+  zelf.balk.x.title = 'Finish moving (Esc)';
+  await lees(page);
+  if (actief !== zelf) return false;
+  const wil = new Set(ids);
+  for (const o of zelf.objecten) if (wil.has(o.id)) kies(o, null, 'toe');
+  zetVerplaatsen(true);
+  teken();
+  return true;
+}
+
 export function stopEdit() {
   const a = actief;
   if (!a) return;
   actief = null;
   try { a.opruimen?.(); } catch {}
   clearTimeout(a.berichtTijd);
-  a.doek?.remove(); a.laag?.remove(); a.balk?.el.remove();
+  a.doek?.remove(); a.laag?.remove(); a.balk?.los(); a.balk?.el.remove();
 }
 
 /**
