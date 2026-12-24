@@ -1,5 +1,15 @@
 [
   {
+    "version": "26.12.24.1",
+    "date": "2026-12-24",
+    "notes": {
+      "Fixed": [
+        "Edit: a click on a label with a white box behind it takes the text, also when zoomed out. Before, it took the white box, so Delete and Move left the text where it was.",
+        "Edit, Cut lines: an area over two background colours gets each colour back in its own part. Before, one colour filled the whole area."
+      ]
+    }
+  },
+  {
     "version": "26.12.24",
     "date": "2026-12-24",
     "notes": {

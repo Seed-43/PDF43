@@ -17,6 +17,7 @@ import { maakVersleepbaar, BALK_TEKST } from './edit/balk.js';
 import { laatSchuiven, overBlad } from './edit/schuiven.js';
 import { rechthoek, omlijsting, binnen, puntBij, verschuif } from './wissen-vorm.js';
 import { maakPlan, tel, voorApp, sleutel, isWit } from './wissen-plan.js';
+import { gronden, randKleuren, beeldGronden } from './wissen-grond.js';
 
 const BALK = 'seed43-wissen-balk';
 const OPSLAG = 'seed43.wissenRand';
@@ -31,14 +32,19 @@ export const kanKnippen = (api) => api?.features?.clearPageAreas === true && typ
 
 /** The sheet's own background colour round a box on a page, or white. */
 export async function achtergrond(api, page, doos) {
+  return (await leesRand(api, page, doos))?.kleur ?? '#ffffff';
+}
+
+/** The sheet round a box: its colour there, and `lees` for the colour at a page point. Null when it cannot be read. */
+async function leesRand(api, page, doos) {
   try {
     let info = api.getPageInfo?.(page); if (info?.then) info = await info;
     const W = info?.width, H = info?.height;
-    if (!(W > 0 && H > 0)) return '#ffffff';
+    if (!(W > 0 && H > 0)) return null;
     const pad = 4, sc = 2;
     const rx = Math.max(0, Math.floor(doos.x - pad)), ry = Math.max(0, Math.floor(doos.y - pad));
     const rw = Math.min(W - rx, Math.ceil(doos.width + 2 * pad)), rh = Math.min(H - ry, Math.ceil(doos.height + 2 * pad));
-    if (rw < 2 || rh < 2) return '#ffffff';
+    if (rw < 2 || rh < 2) return null;
     const tegel = await api.renderPageTile(page, { x: rx, y: ry, width: rw, height: rh }, { scale: sc });
     const bmp = await createImageBitmap(tegel.blob);
     const cv = document.createElement('canvas');
@@ -47,9 +53,36 @@ export async function achtergrond(api, page, doos) {
     cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
     cx.drawImage(bmp, 0, 0);
     const d = cx.getImageData(0, 0, cv.width, cv.height);
-    return ringKleur(d.data, cv.width, cv.height,
+    const kleur = ringKleur(d.data, cv.width, cv.height,
       { x: (doos.x - rx) * sc, y: (doos.y - ry) * sc, width: doos.width * sc, height: doos.height * sc }, 3);
-  } catch { return '#ffffff'; }
+    const lees = (x, y) => {
+      const px = Math.floor((x - rx) * cv.width / rw), py = Math.floor((y - ry) * cv.height / rh);
+      if (px < 0 || py < 0 || px >= cv.width || py >= cv.height) return null;
+      const i = (py * cv.width + px) * 4;
+      return [d.data[i], d.data[i + 1], d.data[i + 2]];
+    };
+    return { kleur, lees };
+  } catch { return null; }
+}
+
+/**
+ * The areas for the app for one outline: the outline itself in the colour of
+ * the sheet round it, then each other background it lies partly on, in its own.
+ */
+export function gebiedenVoor(vorm, kruist, rand) {
+  // The sheet's own colour goes back only where a coloured ground is cut away.
+  const grond = kruist.some(({ obj }) => obj.kind === 'path' && obj.fill);
+  const lijst = grond && rand?.lees ? gronden(vorm, kruist) : [];
+  const { rest, per } = lijst.length ? randKleuren(vorm, lijst, rand.lees) : { rest: null, per: [] };
+  // Backgrounds in a picture: the app gives its pixels one colour, so the others are painted over it.
+  const beeld = !lijst.length && rand?.lees && kruist.some(({ obj }) => obj.kind === 'image') ? beeldGronden(vorm, rand.lees) : null;
+  const fill = beeld?.fill ?? rest ?? rand?.kleur ?? '#ffffff';
+  const uit = [{ polygon: vorm, fill, patch: grond && !isWit(fill) }];
+  for (const d of beeld?.delen || []) uit.push({ ...d, patch: true });
+  lijst.forEach(({ polygon }, i) => {
+    if (per[i] && (per[i] !== fill || uit.length > 1)) uit.push({ polygon, fill: per[i], patch: true });
+  });
+  return uit;
 }
 
 export function foutTekst(e) {
@@ -74,12 +107,9 @@ export async function verwijder(api, paginas, knip) {
       const lijst = [];
       for (const { page, plan, vormen } of werk) {
         const areas = [];
-        if (snij) for (const v of vormen) {
-          const fill = await achtergrond(api, page, omlijsting(v));
-          // The sheet's own colour goes back only where a coloured ground is cut away.
-          const grond = plan.kruist.some(({ obj }) => obj.kind === 'path' && obj.fill);
-          areas.push({ polygon: v, fill, patch: grond && !isWit(fill) });
-        }
+        if (snij) for (const v of vormen) areas.push(...gebiedenVoor(v, plan.kruist, await leesRand(api, page, omlijsting(v))));
+        // Picture pixels get the first area's colour on the whole page, so an area with another one is painted.
+        if (plan.kruist.some(({ obj }) => obj.kind === 'image')) for (const a of areas) if (a.fill !== areas[0].fill) a.patch = true;
         const remove = voorApp(plan.weg);
         if (remove.length || areas.length) lijst.push({ page, remove, areas });
       }

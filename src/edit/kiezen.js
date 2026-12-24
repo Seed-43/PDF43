@@ -18,16 +18,20 @@ export function inVeelhoek(pts, x, y) {
 }
 
 const oppervlak = (b) => Math.max(0.01, (b[2] - b[0]) * (b[3] - b[1]));
+const letterhoogte = ({ quad: q }) => Math.min(Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1]));
 const puntenVan = (sp) => sp.segments.map((s) => [s[0], s[1]]);
 
 /**
  * What is under a page point: { obj, sub } (sub = subpath index, or null for
  * the whole object), or null. A line wins, then text, then the smallest fill
- * or picture. `tol`: how far from a line still counts, in page points. A
- * page-wide background (merkPlaatjes) is only taken with `alleenStuk` (Alt).
+ * or picture. `tol`: how far from a line still counts, in page points. With
+ * text under the point only a drawn line right at it wins: the edge of the
+ * white box behind a label cannot be seen, and zoomed out both it and a frame
+ * round the label are always near. A page-wide background (merkPlaatjes) is
+ * only taken with `alleenStuk` (Alt).
  */
 export function pakObject(objecten, x, y, tol, alleenStuk = false) {
-  let best = null, bestD = Infinity, tekst = null, vlak = null;
+  let best = null, bestD = Infinity, lijn = null, lijnD = Infinity, tekst = null, vlak = null;
   const vlakBeter = (o) => !vlak || oppervlak(o.bbox) < oppervlak(vlak.obj.bbox);
   for (const o of objecten || []) {
     if (o.grond && !alleenStuk) continue;
@@ -42,6 +46,7 @@ export function pakObject(objecten, x, y, tol, alleenStuk = false) {
         for (const [x1, y1, x2, y2] of sp.segments) {
           const d = afstandTotStuk(x, y, x1, y1, x2, y2);
           if (d < bestD) { bestD = d; best = { obj: o, sub: sp.index }; }
+          if (o.stroke && d < lijnD) { lijnD = d; lijn = { obj: o, sub: sp.index }; }
         }
         if (o.fill && sp.closed && vlakBeter(o)) {
           const pts = puntenVan(sp);
@@ -50,7 +55,8 @@ export function pakObject(objecten, x, y, tol, alleenStuk = false) {
       }
     }
   }
-  const uit = best && bestD <= tol ? best : tekst ? { obj: tekst, sub: null } : vlak;
+  let uit = best && bestD <= tol ? best : vlak;
+  if (tekst) uit = lijn && lijnD <= Math.min(tol * 0.4, letterhoogte(tekst) / 4) ? lijn : { obj: tekst, sub: null };
   if (!uit) return null;
   return alleenStuk ? uit : { obj: uit.obj, sub: null };
 }
